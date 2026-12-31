@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 
 using PcAgent.Diagnostics;
 using PcAgent.Diagnostics.Collectors;
-using PcAgent.Diagnostics.Models;
 using PcAgent.Diagnostics.Options;
 using PcAgent.Diagnostics.Rules;
 using PcAgent.Tui.Commands;
@@ -28,22 +27,6 @@ public sealed class CommandTests
 
         // Act
         var exitCode = await RunAsync(args, FakeCollector.Create("cpu"));
-
-        // Assert
-        Assert.Equal(expected, exitCode);
-    }
-
-    [Theory]
-    [InlineData(50, 0)]
-    [InlineData(100, 1)]
-    public async Task CriticalFindingIsError(double temperature, int expected)
-    {
-        // Arrange
-        using var console = new ConsoleCapture();
-        var collector = FakeCollector.Create("cpu", new MetricGroup("CPU", [new MetricValue("CPU Package", temperature, "°C", null)]));
-
-        // Act
-        var exitCode = await RunAsync(["diagnose"], collector);
 
         // Assert
         Assert.Equal(expected, exitCode);

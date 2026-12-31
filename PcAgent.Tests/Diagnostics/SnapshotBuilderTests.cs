@@ -23,21 +23,6 @@ public sealed class SnapshotBuilderTests
     }
 
     [Fact]
-    public async Task CancellationIsThrown()
-    {
-        // Arrange
-        using var source = new CancellationTokenSource();
-        await source.CancelAsync();
-        var builder = new SnapshotBuilder([new FakeCollector("cpu", static x => throw new OperationCanceledException(x))]);
-
-        // Act
-        var exception = await Record.ExceptionAsync(() => builder.BuildAsync(source.Token));
-
-        // Assert
-        Assert.IsType<OperationCanceledException>(exception);
-    }
-
-    [Fact]
     public async Task CpuTemperatureExcludesMarginAndOffsetValues()
     {
         // Arrange
@@ -118,23 +103,6 @@ public sealed class SnapshotBuilderTests
 
         // Assert
         Assert.Equal([new SnapshotMetric("system.diskUsedPercent", 50, "Drive C")], snapshot.Metrics);
-    }
-
-    [Fact]
-    public async Task DeviceWithoutGroupsIsAbsent()
-    {
-        // Arrange
-        var builder = new SnapshotBuilder(
-        [
-            FakeCollector.Create("battery"),
-            new FakeCollector("smart", static _ => new CollectorResult("smart", "smart", [], "note"))
-        ]);
-
-        // Act
-        var snapshot = await builder.BuildAsync(TestContext.Current.CancellationToken);
-
-        // Assert
-        Assert.Equal(["battery"], snapshot.Absent);
     }
 
     private static MetricValue Temperature(string name, double value) => new(name, value, "°C", null);

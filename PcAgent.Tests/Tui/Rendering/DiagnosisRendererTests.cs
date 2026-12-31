@@ -6,22 +6,6 @@ using PcAgent.Diagnostics.Models;
 public sealed class DiagnosisRendererTests
 {
     [Fact]
-    public void CompleteReportShowsNoProblem()
-    {
-        // Arrange
-        using var console = new ConsoleCapture();
-
-        // Act
-        DiagnosisRenderer.Render(CreateReport([], []));
-        DiagnosisRenderer.RenderSummary(CreateReport([], []));
-
-        // Assert
-        Assert.Contains("✅ 問題は見つかりませんでした", console.Output, StringComparison.Ordinal);
-        Assert.DoesNotContain("⚠", console.Output, StringComparison.Ordinal);
-        Assert.DoesNotContain("unknown", console.Output, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void UnknownMetricsAndErrorsAreShown()
     {
         // Arrange

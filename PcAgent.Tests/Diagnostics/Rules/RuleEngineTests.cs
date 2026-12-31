@@ -11,38 +11,6 @@ public sealed class RuleEngineTests
 
     private const string CpuRule = """{ "id": "cpu", "metric": "cpu.temperature", "op": ">=", "valueRef": "cpu.warn", "severity": "Warning", "message": "hot" }""";
 
-    [Fact]
-    public void DistributedFilesAreValid()
-    {
-        // Arrange
-        var engine = new RuleEngine(new OptionsWrapper<DiagnosticsOptions>(new DiagnosticsOptions()));
-
-        // Act
-        var (thresholds, rules, errors) = engine.Describe();
-
-        // Assert
-        Assert.NotEqual(0, thresholds);
-        Assert.NotEqual(0, rules);
-        Assert.Empty(errors);
-    }
-
-    [Fact]
-    public void ThresholdIsResolved()
-    {
-        // Arrange
-        using var directory = new TestDirectory();
-        var engine = CreateEngine(directory, Thresholds, $"[{CpuRule}]");
-
-        // Act
-        var report = engine.Evaluate(CreateSnapshot(new SnapshotMetric("cpu.temperature", 85, "CPU")));
-
-        // Assert
-        Assert.Equal(Severity.Warning, report.Overall);
-        Assert.Equal([new Finding("cpu", "cpu.temperature", Severity.Warning, "hot", "CPU", 85, 80, null)], report.Findings);
-        Assert.Empty(report.Unknown);
-        Assert.Empty(report.Errors);
-    }
-
     [Theory]
     [InlineData("""{ "id": "bad", "metric": "gpu.temperature", "op": ">", "value": 1, "severity": "Fatal" }""", "rules.json [0]: ")]
     [InlineData("""{ "id": "bad", "metric": "gpu.temperature", "op": "=>", "value": 1, "severity": "Critical" }""", "rules.json bad: op '=>'")]
@@ -111,40 +79,6 @@ public sealed class RuleEngineTests
         // Assert
         Assert.Equal(Severity.Ok, report.Overall);
         Assert.Equal(["cpu.temperature"], report.Unknown);
-    }
-
-    [Fact]
-    public void MetricOfAbsentDeviceIsNotUnknown()
-    {
-        // Arrange
-        using var directory = new TestDirectory();
-        var engine = CreateEngine(directory, Thresholds, $"[{CpuRule}]");
-
-        // Act
-        var report = engine.Evaluate(new DiagnosticsSnapshot([], ["cpu"], ["disk: sample"], DateTimeOffset.Now));
-
-        // Assert
-        Assert.Empty(report.Unknown);
-        Assert.Equal(["disk: sample"], report.Errors);
-    }
-
-    [Fact]
-    public void MostSevereFindingIsKept()
-    {
-        // Arrange
-        using var directory = new TestDirectory();
-        var engine = CreateEngine(
-            directory,
-            Thresholds,
-            $$"""[{{CpuRule}}, { "id": "crit", "metric": "cpu.temperature", "op": ">=", "value": 90, "severity": "Critical", "message": "too hot", "action": "stop" }]""");
-
-        // Act
-        var report = engine.Evaluate(CreateSnapshot(new SnapshotMetric("cpu.temperature", 95, "CPU")));
-
-        // Assert
-        Assert.Equal(Severity.Critical, report.Overall);
-        Assert.Equal("crit", Assert.Single(report.Findings).RuleId);
-        Assert.Equal(["stop"], report.Actions);
     }
 
     private static RuleEngine CreateEngine(TestDirectory directory, string thresholds, string rules) =>

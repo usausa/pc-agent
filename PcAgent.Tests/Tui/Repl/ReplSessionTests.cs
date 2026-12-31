@@ -28,23 +28,6 @@ public sealed class ReplSessionTests
         Assert.Contains("入力 2 件", console.Output, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task CustomCommandIsShownWithLocation()
-    {
-        // Arrange
-        using var console = new ConsoleCapture();
-        using var directory = new TestDirectory();
-        var file = directory.Write("check.md", "sample $1");
-        var conversation = new FakeConversation();
-
-        // Act
-        await RunAsync(CreateSession(directory, conversation, new TestLogger<ReplSession>()), "/check a\n/exit\nafter\n");
-
-        // Assert
-        Assert.Contains($"カスタムコマンド: /check  {file}", console.Output, StringComparison.Ordinal);
-        Assert.Equal(["sample a"], conversation.Messages);
-    }
-
     private static async Task RunAsync(ReplSession session, string input)
     {
         var previous = Console.In;

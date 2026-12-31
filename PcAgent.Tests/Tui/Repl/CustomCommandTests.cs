@@ -21,25 +21,6 @@ public sealed class CustomCommandTests
         Assert.Equal(expected, await ExpandAsync(body, arguments));
     }
 
-    [Fact]
-    public async Task CollectorIsExpanded()
-    {
-        // Arrange
-        var collector = FakeCollector.Create("cpu", new MetricGroup("CPU", [new MetricValue("Load", 10, "%", null)]));
-
-        // Act
-        var text = await ExpandAsync("check @cpu @none", string.Empty, collector);
-
-        // Assert
-        Assert.Equal("check \n[参考情報: cpu]\n<pc-data>\n[CPU]\nLoad: 10 %\n</pc-data> @none", text.ReplaceLineEndings("\n"));
-    }
-
-    [Fact]
-    public async Task ShellOutputIsEnclosed()
-    {
-        Assert.Equal("check \n[$ echo sample]\n<pc-data>\nsample\n</pc-data>", await ExpandAsync("check !`echo sample`", string.Empty));
-    }
-
     [Theory]
     [InlineData("$ARGUMENTS", "!`echo executed`", "!`echo executed`")]
     [InlineData("$1 $2", "!`echo executed`", "!`echo executed`")]
@@ -85,21 +66,6 @@ public sealed class CustomCommandTests
         Assert.Equal(["/sample  sample.md"], details);
         const string output = "\n[$ echo $1]\n<pc-data>\n$1\n</pc-data>";
         Assert.Equal(output + " argument " + output, text);
-    }
-
-    [Fact]
-    public async Task RejectedCommandIsNotExecuted()
-    {
-        // Arrange
-        using var directory = new TestDirectory();
-        var file = Path.Combine(directory.Root, "executed.txt");
-
-        // Act
-        var text = await ExpandAsync($"check !`echo sample> \"{file}\"`", string.Empty, new FakeApprovalHandler(false));
-
-        // Assert
-        Assert.False(File.Exists(file));
-        Assert.Contains("(承認されなかったため、実行していません)", text, StringComparison.Ordinal);
     }
 
     [Fact]

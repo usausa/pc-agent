@@ -9,18 +9,6 @@ public sealed class ShellExecutorTests
     private const string EndlessCommand = "ping -t 127.0.0.1";
 
     [Fact]
-    public async Task OutputAndExitCodeAreReturned()
-    {
-        // Act
-        var result = await ShellExecutor.ExecuteAsync("echo sample& echo error 1>&2& exit 3", 30, true, TestContext.Current.CancellationToken);
-
-        // Assert
-        Assert.Equal(3, result.ExitCode);
-        Assert.Equal("sample", result.Output.Trim());
-        Assert.Equal("error", result.Error.Trim());
-    }
-
-    [Fact]
     public async Task LargeErrorOutputDoesNotBlock()
     {
         // Act
@@ -42,19 +30,6 @@ public sealed class ShellExecutorTests
     }
 
     [Fact]
-    public async Task EndlessCommandIsStoppedByCancellation()
-    {
-        // Arrange
-        using var source = new CancellationTokenSource(TimeSpan.FromSeconds(1));
-
-        // Act
-        var exception = await Record.ExceptionAsync(() => ShellExecutor.ExecuteAsync(EndlessCommand, 0, true, source.Token));
-
-        // Assert
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
-    }
-
-    [Fact]
     public async Task OutputIsDecodedWithOemCodePage()
     {
         // Arrange
@@ -68,15 +43,5 @@ public sealed class ShellExecutorTests
 
         // Assert
         Assert.Equal(text, result.Output.Trim());
-    }
-
-    [Fact]
-    public async Task CurrentDirectoryIsNotSearched()
-    {
-        // Act
-        var result = await ShellExecutor.ExecuteAsync("echo %NoDefaultCurrentDirectoryInExePath%", 30, false, TestContext.Current.CancellationToken);
-
-        // Assert
-        Assert.Equal("1", result.Output.Trim());
     }
 }

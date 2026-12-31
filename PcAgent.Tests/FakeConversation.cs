@@ -10,7 +10,7 @@ internal sealed class FakeConversation : IAgentConversation
 
     public string ModelName => "fake";
 
-    public bool IsConfigured { get; init; } = true;
+    public bool IsConfigured => true;
 
     public Func<string, string> Respond { get; init; } = static _ => "response";
 

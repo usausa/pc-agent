@@ -44,7 +44,7 @@ public sealed class SmartCollector : ICollector
         return new ValueTask<CollectorResult>(new CollectorResult(Name, DisplayName, groups, note));
     }
 
-    internal static double ToGigabytes(double dataUnits) => dataUnits * BytesPerDataUnit / BytesPerGb;
+    private static double ToGigabytes(double dataUnits) => dataUnits * BytesPerDataUnit / BytesPerGb;
 
     internal static MetricValue CreateAttribute(byte id, ulong? rawValue)
     {
