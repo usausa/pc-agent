@@ -12,19 +12,14 @@ public sealed class RuleEngine(IOptions<DiagnosticsOptions> options)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        var (thresholds, rules) = RuleLoader.Load(Resolve(options.Value.ThresholdsPath), Resolve(options.Value.RulesPath));
+        var ruleSet = Load();
 
         var findings = new List<Finding>();
-        foreach (var rule in rules)
+        foreach (var rule in ruleSet.Rules)
         {
-            if (ResolveThreshold(rule, thresholds) is not { } limit)
-            {
-                continue;
-            }
-
             foreach (var metric in snapshot.Metrics)
             {
-                if (String.Equals(metric.Path, rule.Metric, StringComparison.OrdinalIgnoreCase) && Compare(metric.Value, rule.Op, limit))
+                if (String.Equals(metric.Path, rule.Metric, StringComparison.OrdinalIgnoreCase) && (rule.Value is { } limit) && Compare(metric.Value, rule.Op, limit))
                 {
                     findings.Add(new Finding(rule.Id, rule.Metric, rule.Severity, rule.Message, metric.Source, metric.Value, limit, rule.Action));
                 }
@@ -45,25 +40,28 @@ public sealed class RuleEngine(IOptions<DiagnosticsOptions> options)
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        return new DiagnosisReport(snapshot.Timestamp, overall, deduped, actions);
+        var unknown = ruleSet.Rules
+            .Select(static r => r.Metric)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(m => IsUnknown(m, snapshot))
+            .ToList();
+
+        return new DiagnosisReport(snapshot.Timestamp, overall, deduped, actions, unknown, [.. ruleSet.Errors, .. snapshot.Errors]);
     }
 
     // 読み込めるルール/閾値の件数を返す(/rules 表示用)。
-    public (int Thresholds, int Rules) Describe()
+    public (int Thresholds, int Rules, IReadOnlyList<string> Errors) Describe()
     {
-        var (thresholds, rules) = RuleLoader.Load(Resolve(options.Value.ThresholdsPath), Resolve(options.Value.RulesPath));
-        return (thresholds.Count, rules.Count);
+        var ruleSet = Load();
+        return (ruleSet.Thresholds.Count, ruleSet.Rules.Count, ruleSet.Errors);
     }
 
-    private static double? ResolveThreshold(RuleDefinition rule, IReadOnlyDictionary<string, double> thresholds)
-    {
-        if (rule.Value is { } value)
-        {
-            return value;
-        }
+    private RuleSet Load() =>
+        RuleLoader.Load(Resolve(options.Value.ThresholdsPath), Resolve(options.Value.RulesPath));
 
-        return !String.IsNullOrEmpty(rule.ValueRef) && thresholds.TryGetValue(rule.ValueRef, out var threshold) ? threshold : null;
-    }
+    private static bool IsUnknown(string metric, DiagnosticsSnapshot snapshot) =>
+        !snapshot.Metrics.Any(x => String.Equals(x.Path, metric, StringComparison.OrdinalIgnoreCase)) &&
+        !snapshot.Absent.Contains(metric.Split('.')[0], StringComparer.OrdinalIgnoreCase);
 
     private static bool Compare(double actual, string op, double threshold) => op switch
     {

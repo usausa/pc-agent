@@ -20,4 +20,14 @@ internal static class DiagnosisExecutor
 
         return report;
     }
+
+    public static int ToExitCode(DiagnosisReport report)
+    {
+        if (report.Overall == Severity.Critical)
+        {
+            return 1;
+        }
+
+        return report.Errors.Count > 0 ? 2 : 0;
+    }
 }

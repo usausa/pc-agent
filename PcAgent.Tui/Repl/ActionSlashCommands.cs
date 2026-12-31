@@ -22,10 +22,9 @@ public sealed class ActionsCommand(IOptions<ActionsOptions> options) : ISlashCom
     {
         var o = options.Value;
         var enabled = o.Enabled ? "[green]有効[/]" : "[yellow]無効[/]";
-        var approval = o.RequireApproval ? "必須" : "任意";
         var shell = o.AllowShell ? "許可" : "不可";
 
-        var header = $"[white]アクション[/]: {enabled}  [silver](LLM承認: {approval} / シェル: {shell})[/]";
+        var header = $"[white]アクション[/]: {enabled}  [silver](シェル: {shell})[/]";
         AnsiConsole.MarkupLine(header);
         var l1 = "  [green]/clean temp[/]  [silver]-[/]  一時ファイルを削除(確認後)";
         AnsiConsole.MarkupLine(l1);

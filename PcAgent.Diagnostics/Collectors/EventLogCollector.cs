@@ -23,9 +23,9 @@ public sealed class EventLogCollector : ICollector
 
     public string DisplayName => "Event Log";
 
-    public ValueTask<CollectorResult> CollectAsync(CancellationToken cancellationToken) => new(Collect());
+    public ValueTask<CollectorResult> CollectAsync(CancellationToken cancellationToken) => new(Collect(cancellationToken));
 
-    private CollectorResult Collect()
+    private CollectorResult Collect(CancellationToken cancellationToken)
     {
         var groups = new List<MetricGroup>(Logs.Length);
         var failures = new List<string>();
@@ -34,7 +34,7 @@ public sealed class EventLogCollector : ICollector
         {
             try
             {
-                groups.Add(ReadLog(log));
+                groups.Add(ReadLog(log, cancellationToken));
             }
             catch (EventLogException ex)
             {
@@ -50,7 +50,7 @@ public sealed class EventLogCollector : ICollector
         return new CollectorResult(Name, DisplayName, groups, note);
     }
 
-    private static MetricGroup ReadLog(string log)
+    private static MetricGroup ReadLog(string log, CancellationToken cancellationToken)
     {
         var query = new EventLogQuery(log, PathType.LogName, RecentQuery)
         {
@@ -68,6 +68,8 @@ public sealed class EventLogCollector : ICollector
         {
             for (; scanned < MaxScan; scanned++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 using var record = reader.ReadEvent();
                 if (record is null)
                 {

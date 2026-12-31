@@ -27,7 +27,7 @@ internal static class InfoExecutor
         return match is null ? null : [match];
     }
 
-    public static async Task RunAsync(IEnumerable<ICollector> collectors, string? category, CancellationToken cancellationToken)
+    public static async Task<bool> RunAsync(IEnumerable<ICollector> collectors, string? category, CancellationToken cancellationToken)
     {
         var available = collectors.OrderBy(static c => c.Name, StringComparer.Ordinal).ToList();
         var targets = ResolveTargets(available, category);
@@ -37,14 +37,14 @@ internal static class InfoExecutor
         {
             var unknown = $"[yellow]Unknown category '{Markup.Escape(category ?? string.Empty)}'. Available: {Markup.Escape(names)}, all[/]";
             AnsiConsole.MarkupLine(unknown);
-            return;
+            return false;
         }
 
         if (targets.Count == 0)
         {
             var hint = $"[silver]Available: {Markup.Escape(names)}, all[/]";
             AnsiConsole.MarkupLine(hint);
-            return;
+            return true;
         }
 
         if (!AdminChecker.IsAdministrator())
@@ -60,5 +60,6 @@ internal static class InfoExecutor
         }
 
         InfoRenderer.Render(results);
+        return true;
     }
 }

@@ -14,6 +14,12 @@ public sealed record CleanupResult(int Deleted, int Failed, long BytesFreed);
 // 一時ファイル / bin・obj のクリーンアップ。列挙(Plan)と削除(Execute)を分離し、承認後にのみ削除する。
 public static class MaintenanceService
 {
+    private static readonly TimeSpan RecentPeriod = TimeSpan.FromHours(24);
+
+    private static readonly EnumerationOptions ChildOptions = new() { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
+
+    private static readonly EnumerationOptions DescendantOptions = new() { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true, RecurseSubdirectories = true };
+
     public static CleanupPlan PlanTemp() => Plan(EnumerateTemp());
 
     public static CleanupPlan PlanBinObj(IEnumerable<string> roots) => Plan(EnumerateBinObj(roots));
@@ -77,10 +83,14 @@ public static class MaintenanceService
             yield break;
         }
 
-        string[] entries;
+        var threshold = DateTime.UtcNow - RecentPeriod;
+        List<string> entries;
         try
         {
-            entries = Directory.GetFileSystemEntries(temp);
+            entries = new DirectoryInfo(temp).EnumerateFileSystemInfos("*", ChildOptions)
+                .Where(x => !IsRecent(x, threshold))
+                .Select(static x => x.FullName)
+                .ToList();
         }
         catch (IOException)
         {
@@ -95,6 +105,25 @@ public static class MaintenanceService
         {
             yield return entry;
         }
+    }
+
+    private static bool IsRecent(FileSystemInfo entry, DateTime threshold)
+    {
+        if (IsNew(entry))
+        {
+            return true;
+        }
+
+        try
+        {
+            return (entry is DirectoryInfo directory) && directory.EnumerateFileSystemInfos("*", DescendantOptions).Any(IsNew);
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+
+        bool IsNew(FileSystemInfo x) => (x.CreationTimeUtc > threshold) || (x.LastWriteTimeUtc > threshold);
     }
 
     private static IEnumerable<string> EnumerateBinObj(IEnumerable<string> roots)
@@ -114,7 +143,7 @@ public static class MaintenanceService
                 List<string> subdirectories;
                 try
                 {
-                    subdirectories = Directory.EnumerateDirectories(current).ToList();
+                    subdirectories = Directory.EnumerateDirectories(current, "*", ChildOptions).ToList();
                 }
                 catch (IOException)
                 {
@@ -168,9 +197,8 @@ public static class MaintenanceService
 
             if (Directory.Exists(path))
             {
-                var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
                 var total = 0L;
-                foreach (var file in Directory.EnumerateFiles(path, "*", options))
+                foreach (var file in Directory.EnumerateFiles(path, "*", DescendantOptions))
                 {
                     total += FileLength(file);
                 }

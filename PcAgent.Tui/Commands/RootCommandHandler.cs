@@ -1,5 +1,7 @@
 namespace PcAgent.Tui.Commands;
 
+using System.Text;
+
 using PcAgent.Agent;
 using PcAgent.Tui.Rendering;
 using PcAgent.Tui.Repl;
@@ -34,6 +36,6 @@ public sealed class RootCommandHandler(IAgentConversation conversation, ReplSess
 
         var youLine = $"[grey50]●[/]  [white]{Markup.Escape(ask)}[/]";
         AnsiConsole.MarkupLine(youLine);
-        await ConversationRenderer.StreamAsync(conversation, ask, context.CancellationToken);
+        await ConversationRenderer.StreamAsync(conversation, ask, new StringBuilder(), context.CancellationToken);
     }
 }

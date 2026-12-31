@@ -8,7 +8,4 @@ public sealed class CollectionOptions
 
     // センサー収集の節流間隔(ミリ秒)。
     public int UpdateIntervalMs { get; set; } = 1000;
-
-    // SMART 収集の間隔(ミリ秒)。
-    public int SmartIntervalMs { get; set; } = 10000;
 }

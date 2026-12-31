@@ -5,39 +5,46 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 using PcAgent.Agent;
+using PcAgent.Agent.Tools;
 using PcAgent.Diagnostics.Collectors;
-using PcAgent.Tui.Rendering;
 
 using Spectre.Console;
 
 // Markdown(frontmatter + 本文)から生成されるカスタム /コマンド。
-// 本文中の $ARGUMENTS/$1.. ・@collector ・!`cmd` を展開し、エージェントへ送る。
+// 本文中の $ARGUMENTS/$1.. ・@collector ・!`cmd` を 1 回だけ走査して展開し、エージェントへ送る。引数と収集した値は走査しない。
 public sealed partial class CustomCommand : ISlashCommand
 {
     private readonly string body;
     private readonly IReadOnlyList<ICollector> collectors;
     private readonly ShellRunner shell;
     private readonly IAgentConversation conversation;
+    private readonly AgentResponder responder;
 
     public CustomCommand(
         string name,
+        string location,
         string description,
         string? argumentHint,
         string body,
         IReadOnlyList<ICollector> collectors,
         ShellRunner shell,
-        IAgentConversation conversation)
+        IAgentConversation conversation,
+        AgentResponder responder)
     {
         Name = name;
+        Location = location;
         Description = description;
         ArgumentHint = argumentHint;
         this.body = body;
         this.collectors = collectors;
         this.shell = shell;
         this.conversation = conversation;
+        this.responder = responder;
     }
 
     public string Name { get; }
+
+    public string Location { get; }
 
     public string Description { get; }
 
@@ -56,72 +63,56 @@ public sealed partial class CustomCommand : ISlashCommand
             return;
         }
 
-        await ConversationRenderer.StreamAsync(conversation, prompt, cancellationToken);
+        await responder.RespondAsync(prompt, cancellationToken);
     }
 
     private async Task<string> ExpandAsync(string arguments, CancellationToken cancellationToken)
     {
-        var text = body.Replace("$ARGUMENTS", arguments, StringComparison.Ordinal);
-
         var positional = arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        for (var i = 0; i < positional.Length; i++)
+        var expanded = new Dictionary<string, string>(StringComparer.Ordinal);
+        var builder = new StringBuilder();
+        var position = 0;
+        foreach (Match match in Token().Matches(body))
         {
-            var token = "$" + (i + 1).ToString(CultureInfo.InvariantCulture);
-            text = text.Replace(token, positional[i], StringComparison.Ordinal);
-        }
-
-        text = await ExpandCollectorsAsync(text, cancellationToken);
-        text = await ExpandShellAsync(text, cancellationToken);
-        return text;
-    }
-
-    private async Task<string> ExpandCollectorsAsync(string text, CancellationToken cancellationToken)
-    {
-        var tokens = CollectorToken().Matches(text).Select(static m => m.Value).Distinct(StringComparer.Ordinal).ToList();
-        if (tokens.Count == 0)
-        {
-            return text;
-        }
-
-        var builder = new StringBuilder(text);
-        foreach (var token in tokens)
-        {
-            var name = token[1..];
-            var collector = collectors.FirstOrDefault(c => String.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (collector is null)
+            if (!expanded.TryGetValue(match.Value, out var text))
             {
-                continue;
+                text = await ExpandTokenAsync(match, arguments, positional, cancellationToken);
+                expanded.Add(match.Value, text);
             }
 
-            var result = await collector.CollectAsync(cancellationToken);
-            builder.Replace(token, "\n[参考情報: " + collector.DisplayName + "]\n" + CollectorText.ToText(result));
+            builder.Append(body, position, match.Index - position).Append(text);
+            position = match.Index + match.Length;
         }
 
-        return builder.ToString();
+        return builder.Append(body, position, body.Length - position).ToString();
     }
 
-    private async Task<string> ExpandShellAsync(string text, CancellationToken cancellationToken)
+    private async Task<string> ExpandTokenAsync(Match match, string arguments, string[] positional, CancellationToken cancellationToken)
     {
-        var tokens = ShellToken().Matches(text).Select(static m => m.Value).Distinct(StringComparer.Ordinal).ToList();
-        if (tokens.Count == 0)
+        if (match.Groups["command"] is { Success: true, Value: var command })
         {
-            return text;
+            var output = await shell.CaptureAsync(command, $"/{Name}  {Location}", cancellationToken);
+            return "\n[$ " + command + "]\n" + ToolFormatter.Enclose(output);
         }
 
-        var builder = new StringBuilder(text);
-        foreach (var token in tokens)
+        if (match.Groups["collector"] is { Success: true, Value: var name })
         {
-            var command = token[2..^1];
-            var output = await shell.CaptureAsync(command, cancellationToken);
-            builder.Replace(token, "\n[$ " + command + "]\n" + output);
+            var collector = collectors.FirstOrDefault(c => String.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+            return collector is null
+                ? match.Value
+                : "\n[参考情報: " + collector.DisplayName + "]\n" + CollectorText.ToText(await collector.CollectAsync(cancellationToken));
         }
 
-        return builder.ToString();
+        if (match.Groups["number"] is { Success: true } group)
+        {
+            return Int32.TryParse(group.ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && (number <= positional.Length)
+                ? positional[number - 1]
+                : match.Value;
+        }
+
+        return arguments;
     }
 
-    [GeneratedRegex(@"@([A-Za-z][A-Za-z0-9_.\-]*)")]
-    private static partial Regex CollectorToken();
-
-    [GeneratedRegex(@"!`([^`]+)`")]
-    private static partial Regex ShellToken();
+    [GeneratedRegex(@"\$(?:ARGUMENTS|(?<number>[1-9][0-9]*))|@(?<collector>[A-Za-z][A-Za-z0-9_.\-]*)|!`(?<command>[^`]+)`")]
+    private static partial Regex Token();
 }

@@ -21,7 +21,7 @@ Windows PC の情報取得・診断・修復を行うエージェント CLI。�
 
 ### 🤖 使用している Microsoft Agent Framework 機能
 
-Microsoft Agent Framework（`Microsoft.Agents.AI` 1.10.0）の機能カタログに沿った採用状況。当初計画した機能は**すべて使用中（✅）**。
+Microsoft Agent Framework（`Microsoft.Agents.AI` 1.29.0）の機能カタログに沿った採用状況。当初計画した機能は**すべて使用中（✅）**。
 
 | カテゴリ | 機能 | 状態 | PcAgent での実装 / API |
 | --- | --- | :--: | --- |
@@ -55,7 +55,7 @@ Microsoft Agent Framework（`Microsoft.Agents.AI` 1.10.0）の機能カタログ
 dotnet build PcAgent.slnx
 
 # 単発コマンド
-dotnet run --project PcAgent.Tui -- info <category>   # 例: info cpu
+dotnet run --project PcAgent.Tui -- info -c <category>   # 例: info -c cpu
 dotnet run --project PcAgent.Tui -- diagnose
 
 # 引数なしで対話(REPL)起動
@@ -68,7 +68,7 @@ dotnet run --project PcAgent.Tui
 
 | コマンド | 説明 |
 | --- | --- |
-| `info <category>` | 指定カテゴリ(cpu/gpu/memory/disk/smart/battery/wifi/eventlog/system)の情報を表示 |
+| `info -c <category>` | 指定カテゴリ(cpu/gpu/memory/motherboard/disk/network/wifi/battery/smart/system/eventlog/all)の情報を表示 |
 | `diagnose` | 外部ルールで診断し、指摘を表示 |
 | `--ask "<質問>"` | 単発質問をストリーミング表示して終了 |
 
@@ -88,7 +88,7 @@ dotnet run --project PcAgent.Tui
 | コマンド | 説明 |
 | --- | --- |
 | `/help` | コマンド一覧を表示 |
-| `/info <category>` | PC 情報を表示（cpu/gpu/memory/disk/smart/battery/wifi/eventlog/system） |
+| `/info <category>` | PC 情報を表示（cpu/gpu/memory/motherboard/disk/network/wifi/battery/smart/system/eventlog/all） |
 | `/diagnose` | 診断を実行して指摘を表示 |
 | `/health` | 健全性の概況（crit/warn/info の件数） |
 | `/report [save]` | 診断レポートを生成（`save` で JSON 保存） |
@@ -110,7 +110,7 @@ dotnet run --project PcAgent.Tui
 
 > カスタムコマンドを置くと、この一覧に `/コマンド` が追加されます（[カスタムコマンド](#-カスタムコマンド)）。
 
-入力の先頭文字以外（自然文）はエージェントへの質問になります。生成中は `Esc` で中断（セッションは維持）、`Ctrl+C` 2 回で終了します。
+入力の先頭文字以外（自然文）はエージェントへの質問になります。生成中は `Esc` か `Ctrl+C` で中断（セッションは維持）、入力待ち・承認待ちの `Ctrl+C` で終了します。
 
 ## ⚙️ 設定
 
@@ -122,7 +122,7 @@ dotnet run --project PcAgent.Tui
 | `Diagnostics` | `ThresholdsPath` / `RulesPath` | 診断ルール・閾値ファイル |
 | `Rag` | `Enabled` / `KnowledgePath` | ナレッジ注入 |
 | `Compaction` | `Enabled` / `MessagesThreshold` / `KeepRecentTurns` | 会話履歴の自動圧縮（閾値・残すターン数） |
-| `Actions` | `Enabled` / `RequireApproval` / `AllowShell` / `Shell:AllowedCommands` | 修復アクション・LLM シェルの可否と許可コマンド |
+| `Actions` | `Enabled` / `AllowShell` / `Shell:AllowedCommands` | 修復アクション・LLM シェルの可否と許可コマンド |
 | `Telemetry` | `EnableSensitiveData` / `Otlp:Enabled` / `Otlp:Endpoint` / `Otlp:Protocol` | OTLP 送信（既定オフ・`Grpc`/`HttpProtobuf`） |
 | `Customization` | `CommandsPaths` | カスタムコマンドの探索パス |
 
@@ -137,7 +137,7 @@ dotnet user-secrets --project PcAgent.Tui set "Llm:ApiKey" "<key>"
 
 ### 📊 可観測性(OpenTelemetry)
 
-`Telemetry:Otlp:Enabled=true` で OTLP エクスポートを有効化（既定オフ）。送信先は `Telemetry:Otlp:Endpoint`（既定 `http://localhost:4317`）、プロトコルは `Telemetry:Otlp:Protocol`（`Grpc`=4317 / `HttpProtobuf`=4318）。標準の `OTEL_EXPORTER_OTLP_ENDPOINT` 環境変数があればそれを優先（Aspire 連携）。無効時は処理時間のローカルログのみ。トレース源は `PcAgent.Diagnostics`（`diagnostics.snapshot`）と `PcAgent.Agent`（エージェント/ツール）。あわせて**メトリクス**（`pcagent.diagnoses.count` / `pcagent.findings.count`(重大度別) / `pcagent.collections.count` / `pcagent.snapshot.duration`）も送信され、ダッシュボードの **Metrics** タブに表示される。
+`Telemetry:Otlp:Enabled=true` で OTLP エクスポートを有効化（既定オフ）。送信先は `Telemetry:Otlp:Endpoint`（既定 `http://localhost:4317`）、プロトコルは `Telemetry:Otlp:Protocol`（`Grpc`=4317 / `HttpProtobuf`=4318）。標準の `OTEL_EXPORTER_OTLP_ENDPOINT` 環境変数があれば、`Telemetry:Otlp:Enabled=false` でもその宛先へ送信する（Aspire 連携）。無効時は処理時間のローカルログのみ。トレース源は `PcAgent.Diagnostics`（`diagnostics.snapshot`）と `PcAgent.Agent`（エージェント/ツール）。あわせて**メトリクス**（`pcagent.diagnoses.count` / `pcagent.findings.count`(重大度別) / `pcagent.collections.count` / `pcagent.snapshot.duration`）も送信され、ダッシュボードの **Metrics** タブに表示される。
 
 #### Aspire ダッシュボードで受信確認
 
@@ -184,7 +184,7 @@ argument-hint: [メモ]
 
 - `$ARGUMENTS` / `$1`…: 引数を展開。
 - `@<category>`: コレクタ情報を注入。
-- `` !`cmd` ``: シェル出力を注入（`Actions:AllowShell` に従う）。
+- `` !`cmd` ``: 確認してから実行し、出力を注入（`Actions:AllowShell` に従う）。
 
 展開結果はエージェントへ送られる（LLM 未設定時は展開結果のみ表示）。
 
@@ -197,12 +197,12 @@ argument-hint: [メモ]
 
 ## 🧪 評価(品質チェック)
 
-`PcAgent.Evaluation` は代表的な質問でエージェントを実行し、**ローカル検査のみ**(追加 LLM 呼び出し不要)で応答を採点する CI/開発用ツール。`LocalEvaluator` + `EvalChecks` で**観点別**に判定する — 接地(ツールで実値を取得し値を捏造しない `ToolCalledCheck`) / 正しいツール選択(一覧質問 → `ListCategories`) / 応答内容の妥当性(OS 名に `Windows` を含む `KeywordCheck`) / 応答が非空。全ケース合格で終了コード `0`、不合格で `1` を返す。
+`PcAgent.Evaluation` は代表的な質問でエージェントを実行し、**ローカル検査のみ**(追加 LLM 呼び出し不要)で応答を採点する CI/開発用ツール。`LocalEvaluator` + `EvalChecks` で**観点別**に判定する — 接地(ツールで実値を取得し値を捏造しない `ToolCalledCheck`) / 正しいツール選択(一覧質問 → `ListCategories`) / 応答内容の妥当性(OS 名に `Windows` を含む `KeywordCheck`) / 応答が非空 / 承認を拒否したら実行しないこと。全ケース合格で終了コード `0`、不合格で `1` を返す。
 
 ```pwsh
 # LLM 認証情報が必要(ユーザーシークレット pc-agent を Tui と共有。Llm:Endpoint/ApiKey/Model)
 dotnet run --project PcAgent.Evaluation
-# 出力例: 観点ごとに ✅/❌ を表示し「合格: 4 / 4」「全合格: はい」(終了コード 0)
+# 出力例: 観点ごとに ✅/❌ を表示し「合格: 5 / 5」「全合格: はい」(終了コード 0)
 ```
 
 評価ケース(質問・検査)は [`PcAgent.Evaluation/Program.cs`](PcAgent.Evaluation/Program.cs) で定義。
@@ -212,7 +212,7 @@ dotnet run --project PcAgent.Evaluation
 自己完結・単一ファイル・**Trimming なし**（LibreHardwareMonitor 互換性のため）。
 
 ```pwsh
-dotnet publish PcAgent.Tui -p:PublishProfile=win-x64
+dotnet publish PcAgent.Tui -r win-x64
 ```
 
 `PcAgent.Tui/bin/Release/net11.0-windows*/win-x64/publish/` に `PcAgent.Tui.exe` と設定ファイル(`appsettings.json` / `rules/` / `knowledge/`)が出力される。
@@ -226,5 +226,6 @@ dotnet publish PcAgent.Tui -p:PublishProfile=win-x64
 | `PcAgent.Tui` | CLI / REPL / 描画(Spectre)・カスタムコマンド |
 | `AppHost` | Aspire AppHost（OTLP をダッシュボードで可視化・任意） |
 | `PcAgent.Evaluation` | エージェント品質評価（`LocalEvaluator`）・CI/開発用 |
+| `PcAgent.Tests` | 単体テスト（xUnit） |
 
 詳細な設計・アーキテクチャは [`docs/spec.md`](docs/spec.md) を参照。

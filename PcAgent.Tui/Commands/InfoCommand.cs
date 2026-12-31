@@ -24,7 +24,7 @@ public sealed class InfoCommand(IEnumerable<ICollector> collectors) : ICommandHa
     {
         if (!Json)
         {
-            await InfoExecutor.RunAsync(collectors, Category, context.CancellationToken);
+            context.ExitCode = await InfoExecutor.RunAsync(collectors, Category, context.CancellationToken) ? 0 : 1;
             return;
         }
 

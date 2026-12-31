@@ -82,13 +82,19 @@ public sealed class RulesCommand(RuleEngine engine, IOptions<DiagnosticsOptions>
 
     public ValueTask ExecuteAsync(SlashCommandContext context, string arguments, CancellationToken cancellationToken)
     {
-        var (thresholds, rules) = engine.Describe();
+        var (thresholds, rules, errors) = engine.Describe();
         var o = options.Value;
 
         var l1 = $"[white]rules[/]      : [aqua]{rules.ToString(CultureInfo.InvariantCulture)}[/]  [silver]{Markup.Escape(o.RulesPath)}[/]";
         AnsiConsole.MarkupLine(l1);
         var l2 = $"[white]thresholds[/] : [aqua]{thresholds.ToString(CultureInfo.InvariantCulture)}[/]  [silver]{Markup.Escape(o.ThresholdsPath)}[/]";
         AnsiConsole.MarkupLine(l2);
+        foreach (var error in errors)
+        {
+            var line = $"[red]{Markup.Escape(error)}[/]";
+            AnsiConsole.MarkupLine(line);
+        }
+
         var note = "[silver](実行のたびに再読込されるため、ファイル変更は即反映されます)[/]";
         AnsiConsole.MarkupLine(note);
         return ValueTask.CompletedTask;

@@ -10,6 +10,12 @@ using PcAgent.Diagnostics.Platform;
 // ディスクの SMART 情報(NVMe / Generic)。管理者権限が必要。
 public sealed class SmartCollector : ICollector
 {
+    private const double BytesPerDataUnit = 512_000.0;
+
+    private const double BytesPerGb = 1024.0 * 1024.0 * 1024.0;
+
+    private const byte TemperatureId = 0xC2;
+
     public string Name => "smart";
 
     public string DisplayName => "Disk SMART";
@@ -22,6 +28,7 @@ public sealed class SmartCollector : ICollector
         {
             foreach (var disk in disks)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 groups.Add(ReadDisk(disk));
             }
         }
@@ -35,6 +42,16 @@ public sealed class SmartCollector : ICollector
 
         var note = AdminChecker.IsAdministrator() ? null : "管理者権限がない場合、SMART 情報を取得できないことがあります。";
         return new ValueTask<CollectorResult>(new CollectorResult(Name, DisplayName, groups, note));
+    }
+
+    internal static double ToGigabytes(double dataUnits) => dataUnits * BytesPerDataUnit / BytesPerGb;
+
+    internal static MetricValue CreateAttribute(byte id, ulong? rawValue)
+    {
+        var name = SmartNames.Resolve(id);
+        return id == TemperatureId
+            ? new MetricValue(name, rawValue & 0xFF, "°C", null)
+            : new MetricValue(name, rawValue, null, null);
     }
 
     private static MetricGroup ReadDisk(IDiskInfo disk)
@@ -56,8 +73,8 @@ public sealed class SmartCollector : ICollector
                 values.Add(new("Media Errors", nvme.MediaErrors, null, null));
                 values.Add(new("Unsafe Shutdowns", nvme.UnsafeShutdowns, null, null));
                 values.Add(new("Power Cycles", nvme.PowerCycles, null, null));
-                values.Add(new("Data Unit Read", nvme.DataUnitRead, null, null));
-                values.Add(new("Data Unit Written", nvme.DataUnitWritten, null, null));
+                values.Add(new("Data Unit Read", ToGigabytes(nvme.DataUnitRead), "GB", null));
+                values.Add(new("Data Unit Written", ToGigabytes(nvme.DataUnitWritten), "GB", null));
             }
         }
         else if ((disk.SmartType == SmartType.Generic) && (disk.Smart is ISmartGeneric generic))
@@ -66,8 +83,7 @@ public sealed class SmartCollector : ICollector
             {
                 foreach (var id in generic.GetSupportedIds())
                 {
-                    var attribute = generic.GetAttribute(id);
-                    values.Add(new(SmartNames.Resolve((byte)id), attribute?.RawValue, null, null));
+                    values.Add(CreateAttribute((byte)id, generic.GetAttribute(id)?.RawValue));
                 }
             }
         }

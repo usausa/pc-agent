@@ -13,4 +13,8 @@
     <PackageReference Include="System.Diagnostics.EventLog" Version="11.0.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="PcAgent.Tests" />
+  </ItemGroup>
+
 </Project>

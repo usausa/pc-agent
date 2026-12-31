@@ -33,7 +33,7 @@ public sealed class SystemCollector : ICollector
 
     private static MetricGroup BuildSystemGroup()
     {
-        NativeMethods.GetPhysicallyInstalledSystemMemory(out var totalKilobytes);
+        var installedMemory = NativeMethods.GetPhysicallyInstalledSystemMemory(out var totalKilobytes) ? totalKilobytes / 1024.0 / 1024.0 : (double?)null;
         var uptime = TimeSpan.FromMilliseconds(Environment.TickCount64).ToString(@"d\.hh\:mm\:ss", CultureInfo.InvariantCulture);
 
         var values = new List<MetricValue>
@@ -44,7 +44,7 @@ public sealed class SystemCollector : ICollector
             new("User", null, null, Environment.UserName),
             new("Logical Processors", Environment.ProcessorCount, null, null),
             new(".NET Runtime", null, null, RuntimeInformation.FrameworkDescription),
-            new("Installed Memory", totalKilobytes / 1024.0 / 1024.0, "GB", null),
+            new("Installed Memory", installedMemory, "GB", null),
             new("Uptime", null, null, uptime),
         };
 

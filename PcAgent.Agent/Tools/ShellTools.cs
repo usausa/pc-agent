@@ -2,12 +2,12 @@ namespace PcAgent.Agent.Tools;
 
 using System.Buffers;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 
 using Microsoft.Extensions.Options;
 
+using PcAgent.Diagnostics.Actions;
 using PcAgent.Diagnostics.Options;
 
 // LLM が起動するシェルツール。承認(ApprovalRequiredAIFunction)に加え、許可リストと
@@ -62,87 +62,27 @@ public sealed class ShellTools(IOptions<ActionsOptions> options)
 
     private static async Task<string> ExecuteAsync(string command, int timeoutSeconds, CancellationToken cancellationToken)
     {
-        var startInfo = new ProcessStartInfo("cmd.exe", "/c " + command)
+        var result = await ShellExecutor.ExecuteAsync(command, timeoutSeconds, searchCurrentDirectory: false, cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode is not { } exitCode)
         {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-
-        using var process = Process.Start(startInfo);
-        if (process is null)
-        {
-            return "コマンドを起動できませんでした。";
-        }
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        if (timeoutSeconds > 0)
-        {
-            timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
-        }
-
-        // 両方のパイプをリダイレクトしているため、両方を読み進める必要がある。
-        // stderr を読まないままにすると、そのバッファが埋まった時点で子プロセスが
-        // 書き込みでブロックし、stdout も EOF にならず相互に待ち合う。
-        var outputTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
-        var errorTask = process.StandardError.ReadToEndAsync(timeout.Token);
-
-        string output;
-        string error;
-        try
-        {
-            var streams = await Task.WhenAll(outputTask, errorTask).ConfigureAwait(false);
-            output = streams[0];
-            error = streams[1];
-            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            Kill(process);
             return String.Create(
                 CultureInfo.InvariantCulture,
                 $"$ {command}\nコマンドが {timeoutSeconds} 秒以内に終了しなかったため中断しました。");
         }
-        catch (OperationCanceledException)
-        {
-            Kill(process);
-            throw;
-        }
 
         var builder = new StringBuilder();
-        builder.Append(CultureInfo.InvariantCulture, $"$ {command} (exit {process.ExitCode})");
-        if (output.Length > 0)
+        builder.Append(CultureInfo.InvariantCulture, $"$ {command} (exit {exitCode})");
+        if (result.Output.Length > 0)
         {
-            builder.Append('\n').Append(output);
+            builder.Append('\n').Append(result.Output);
         }
 
-        if (error.Length > 0)
+        if (result.Error.Length > 0)
         {
-            builder.Append("\n[stderr] ").Append(error);
+            builder.Append("\n[stderr] ").Append(result.Error);
         }
 
         var text = builder.ToString();
-        return text.Length <= MaxOutputChars ? text : text[..MaxOutputChars] + "\n…(truncated)";
-    }
-
-    // cmd.exe /c 経由なので、子孫まで落とさないとコマンド本体が残る。
-    private static void Kill(Process process)
-    {
-        try
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            // すでに終了している
-        }
-        catch (Win32Exception)
-        {
-            // 落とせない場合は諦める
-        }
+        return ToolFormatter.Enclose(text.Length <= MaxOutputChars ? text : text[..MaxOutputChars] + "\n…(truncated)");
     }
 }

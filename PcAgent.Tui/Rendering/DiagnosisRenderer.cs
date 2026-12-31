@@ -12,19 +12,33 @@ internal static class DiagnosisRenderer
     public static void Render(DiagnosisReport report)
     {
         var count = report.Findings.Count.ToString(CultureInfo.InvariantCulture);
-        var overall = $"[bold]{Icon(report.Overall)} 診断結果: {Text(report.Overall)}[/]  [silver]({count} 件)[/]";
+        var overall = $"[bold]{Icon(report)} 診断結果: {Text(report.Overall)}[/]  [silver]({count} 件)[/]";
         AnsiConsole.MarkupLine(overall);
         Separator.Line(48);
 
         if (report.Findings.Count == 0)
         {
-            var ok = "  [green]:check_mark_button: 問題は見つかりませんでした[/]";
+            var ok = IsComplete(report)
+                ? "  [green]:check_mark_button: 問題は見つかりませんでした[/]"
+                : "  [yellow]:warning: 評価できた範囲では、問題は見つかりませんでした[/]";
             AnsiConsole.MarkupLine(ok);
         }
 
         foreach (var finding in report.Findings)
         {
             AnsiConsole.MarkupLine(FormatFinding(finding));
+        }
+
+        if (report.Unknown.Count > 0)
+        {
+            var unknown = $"  [yellow]:warning: 値がなく評価できない項目: {Markup.Escape(String.Join(", ", report.Unknown))}[/]";
+            AnsiConsole.MarkupLine(unknown);
+        }
+
+        foreach (var error in report.Errors)
+        {
+            var line = $"  [red]:cross_mark: {Markup.Escape(error)}[/]";
+            AnsiConsole.MarkupLine(line);
         }
 
         if (report.Actions.Count > 0)
@@ -45,9 +59,18 @@ internal static class DiagnosisRenderer
         var crit = report.Findings.Count(static f => f.Severity == Severity.Critical).ToString(CultureInfo.InvariantCulture);
         var warn = report.Findings.Count(static f => f.Severity == Severity.Warning).ToString(CultureInfo.InvariantCulture);
         var info = report.Findings.Count(static f => f.Severity == Severity.Info).ToString(CultureInfo.InvariantCulture);
-        var line = $"{Icon(report.Overall)} [bold]{Text(report.Overall)}[/]  [red]{crit} crit[/] / [yellow]{warn} warn[/] / [blue]{info} info[/]";
+        var line = $"{Icon(report)} [bold]{Text(report.Overall)}[/]  [red]{crit} crit[/] / [yellow]{warn} warn[/] / [blue]{info} info[/]";
+        if (!IsComplete(report))
+        {
+            var unknown = report.Unknown.Count.ToString(CultureInfo.InvariantCulture);
+            var error = report.Errors.Count.ToString(CultureInfo.InvariantCulture);
+            line += $" / [yellow]{unknown} unknown[/] / [red]{error} error[/]";
+        }
+
         AnsiConsole.MarkupLine(line);
     }
+
+    private static bool IsComplete(DiagnosisReport report) => (report.Unknown.Count == 0) && (report.Errors.Count == 0);
 
     private static string FormatFinding(Finding finding)
     {
@@ -56,6 +79,9 @@ internal static class DiagnosisRenderer
         var detail = $"{finding.Metric} = {actual}, 閾値 {threshold}";
         return $"  {Icon(finding.Severity)} [white]{Markup.Escape(finding.Source)}[/]  [silver][[{Markup.Escape(detail)}]][/]  {Markup.Escape(finding.Message)}";
     }
+
+    private static string Icon(DiagnosisReport report) =>
+        (report.Overall == Severity.Ok) && !IsComplete(report) ? "[yellow]:warning:[/]" : Icon(report.Overall);
 
     private static string Icon(Severity severity) => severity switch
     {

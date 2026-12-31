@@ -17,15 +17,16 @@ public static class ChatClientFactory
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        var apiKey = String.IsNullOrWhiteSpace(options.ApiKey) ? null : options.ApiKey;
         if (String.IsNullOrWhiteSpace(options.Endpoint) ||
-            String.IsNullOrWhiteSpace(options.ApiKey) ||
-            String.IsNullOrWhiteSpace(options.Model))
+            String.IsNullOrWhiteSpace(options.Model) ||
+            ((options.Provider == LlmProvider.Foundry) && (apiKey is null)))
         {
             return null;
         }
 
         var endpoint = new Uri(options.Endpoint);
-        var credential = new ApiKeyCredential(options.ApiKey);
+        var credential = new ApiKeyCredential(apiKey ?? "none");
 
         return options.Provider switch
         {

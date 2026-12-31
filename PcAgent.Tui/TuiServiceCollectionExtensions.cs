@@ -30,9 +30,11 @@ public static class TuiServiceCollectionExtensions
         services.AddSingleton<ISlashCommand, CopyCommand>();
         services.AddSingleton<ISlashCommand, SaveCommand>();
 
+        services.AddSingleton<InterruptWatcher>();
         services.AddSingleton<IToolApprovalHandler, ConsoleApprovalHandler>();
 
         services.AddSingleton<LastResponseStore>();
+        services.AddSingleton<AgentResponder>();
         services.AddSingleton<ShellRunner>();
         services.AddSingleton<CustomCommandLoader>();
         services.AddSingleton<InputDispatcher>();

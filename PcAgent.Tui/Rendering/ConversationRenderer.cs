@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 using PcAgent.Agent;
+using PcAgent.Agent.Tools;
 
 using Spectre.Console;
 
@@ -15,58 +16,62 @@ internal static partial class ConversationRenderer
     // ツール名・コマンド/インラインコード相当の淡い色。
     private const string CommandColor = "#b1b9f9";
 
-    public static async Task<string> StreamAsync(IAgentConversation conversation, string message, CancellationToken cancellationToken)
+    public static async Task StreamAsync(IAgentConversation conversation, string message, StringBuilder response, CancellationToken cancellationToken)
     {
         var agentShown = false;
         var buffer = new StringBuilder();
-        var full = new StringBuilder();
 
-        await foreach (var agentEvent in conversation.SendAsync(message, cancellationToken))
+        try
         {
-            switch (agentEvent)
+            await foreach (var agentEvent in conversation.SendAsync(message, cancellationToken))
             {
-                case ToolCallStarted started:
-                    if (agentShown)
-                    {
-                        FlushRemainder(buffer);
-                        agentShown = false;
-                    }
+                switch (agentEvent)
+                {
+                    case ToolCallStarted started:
+                        if (agentShown)
+                        {
+                            FlushRemainder(buffer);
+                            agentShown = false;
+                        }
 
-                    var args = String.IsNullOrEmpty(started.Arguments)
-                        ? string.Empty
-                        : $"  [grey50]{Markup.Escape(started.Arguments)}[/]";
-                    AnsiConsole.MarkupLine($"[blue]●[/] [{CommandColor}]{Markup.Escape(started.Name)}[/]{args}");
-                    break;
+                        var args = String.IsNullOrEmpty(started.Arguments)
+                            ? string.Empty
+                            : $"  [grey50]{Markup.Escape(ToolFormatter.Sanitize(started.Arguments))}[/]";
+                        AnsiConsole.MarkupLine($"[blue]●[/] [{CommandColor}]{Markup.Escape(ToolFormatter.Sanitize(started.Name))}[/]{args}");
+                        break;
 
-                case TextDelta delta:
-                    if (!agentShown)
-                    {
-                        AnsiConsole.Markup("[aqua]●[/] [bold aqua]agent[/]  ");
-                        agentShown = true;
-                    }
+                    case TextDelta delta:
+                        if (!agentShown)
+                        {
+                            AnsiConsole.Markup("[aqua]●[/] [bold aqua]agent[/]  ");
+                            agentShown = true;
+                        }
 
-                    buffer.Append(delta.Text);
-                    full.Append(delta.Text);
-                    FlushCompleteLines(buffer);
-                    break;
+                        buffer.Append(delta.Text);
+                        response.Append(delta.Text);
+                        FlushCompleteLines(buffer);
+                        break;
 
-                case ResponseCompleted:
-                    if (agentShown)
-                    {
-                        FlushRemainder(buffer);
-                        AnsiConsole.MarkupLine("  ✅");
-                        agentShown = false;
-                    }
+                    case ResponseCompleted:
+                        if (agentShown)
+                        {
+                            FlushRemainder(buffer);
+                            AnsiConsole.MarkupLine("  ✅");
+                            agentShown = false;
+                        }
 
-                    AnsiConsole.WriteLine();
-                    break;
+                        AnsiConsole.WriteLine();
+                        break;
 
-                default:
-                    break;
+                    default:
+                        break;
+                }
             }
         }
-
-        return full.ToString();
+        finally
+        {
+            FlushRemainder(buffer);
+        }
     }
 
     // 改行で完結した行を整形して出力し、末尾の未完行はバッファに残す。

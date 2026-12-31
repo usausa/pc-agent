@@ -1,15 +1,17 @@
 namespace PcAgent.Tui.Repl;
 
-using System.Diagnostics;
+using System.Globalization;
 
 using Microsoft.Extensions.Options;
 
+using PcAgent.Agent;
+using PcAgent.Diagnostics.Actions;
 using PcAgent.Diagnostics.Options;
 
 using Spectre.Console;
 
 // ! コマンドのシェル実行。ユーザー起動のため直接実行し、出力を取り込む。Actions:AllowShell で制御。
-public sealed class ShellRunner(IOptions<ActionsOptions> options)
+public sealed class ShellRunner(IOptions<ActionsOptions> options, IToolApprovalHandler approvalHandler)
 {
     public async Task RunAsync(string command, CancellationToken cancellationToken)
     {
@@ -25,21 +27,27 @@ public sealed class ShellRunner(IOptions<ActionsOptions> options)
             return;
         }
 
-        var (standardOutput, standardError) = await ExecuteAsync(command, cancellationToken);
-
-        if (standardOutput.Length > 0)
+        var result = await ExecuteAsync(command, cancellationToken);
+        if (result.ExitCode is null)
         {
-            AnsiConsole.Write(new Text(standardOutput));
+            var timedOut = $"[yellow]{Markup.Escape(TimeoutMessage())}[/]";
+            AnsiConsole.MarkupLine(timedOut);
+            return;
         }
 
-        if (standardError.Length > 0)
+        if (result.Output.Length > 0)
         {
-            AnsiConsole.Write(new Text(standardError, new Style(foreground: Color.Red)));
+            AnsiConsole.Write(new Text(result.Output));
+        }
+
+        if (result.Error.Length > 0)
+        {
+            AnsiConsole.Write(new Text(result.Error, new Style(foreground: Color.Red)));
         }
     }
 
-    // 出力を文字列として取り込む(カスタムコマンドの !`cmd` 展開用)。
-    public async Task<string> CaptureAsync(string command, CancellationToken cancellationToken)
+    // 承認を得てから実行し、出力を文字列として取り込む(カスタムコマンドの !`cmd` 展開用)。
+    public async Task<string> CaptureAsync(string command, string source, CancellationToken cancellationToken)
     {
         if (String.IsNullOrWhiteSpace(command))
         {
@@ -51,29 +59,18 @@ public sealed class ShellRunner(IOptions<ActionsOptions> options)
             return "(シェル実行は無効: Actions:AllowShell=false)";
         }
 
-        var (standardOutput, standardError) = await ExecuteAsync(command, cancellationToken);
-        return standardError.Length > 0 ? standardOutput + standardError : standardOutput;
-    }
-
-    private static async Task<(string Output, string Error)> ExecuteAsync(string command, CancellationToken cancellationToken)
-    {
-        var startInfo = new ProcessStartInfo("cmd.exe", "/c " + command)
+        if (!await approvalHandler.ApproveAsync("シェル", command, [source], cancellationToken))
         {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-
-        using var process = Process.Start(startInfo);
-        if (process is null)
-        {
-            return (string.Empty, string.Empty);
+            return "(承認されなかったため、実行していません)";
         }
 
-        var standardOutput = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var standardError = await process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        return (standardOutput, standardError);
+        var result = await ExecuteAsync(command, cancellationToken);
+        return result.ExitCode is null ? TimeoutMessage() : result.Output + result.Error;
     }
+
+    private Task<ShellResult> ExecuteAsync(string command, CancellationToken cancellationToken) =>
+        ShellExecutor.ExecuteAsync(command, options.Value.Shell.TimeoutSeconds, searchCurrentDirectory: true, cancellationToken);
+
+    private string TimeoutMessage() =>
+        String.Create(CultureInfo.InvariantCulture, $"コマンドが {options.Value.Shell.TimeoutSeconds} 秒以内に終了しなかったため中断しました(Actions:Shell:TimeoutSeconds)。");
 }

@@ -9,9 +9,6 @@ public sealed class ActionsOptions
     // 修復アクションを有効にするか。
     public bool Enabled { get; set; } = true;
 
-    // 修復前に承認を必須とするか。
-    public bool RequireApproval { get; set; } = true;
-
     // シェル実行(! コマンド / LLM シェルツール)を許可するか。
     public bool AllowShell { get; set; } = true;
 

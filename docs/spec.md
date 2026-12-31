@@ -1,7 +1,7 @@
 # 🖥️ PcAgent 仕様書
 
-> **ステータス**: 実装完了（P0–P10 ＋任意拡張・主要経路を実機検証済み）／最終更新 2026-06-27
-> **対象**: Windows・.NET 10・Microsoft Agent Framework（`Microsoft.Agents.AI` 1.10.0）
+> **ステータス**: 実装完了（P0–P10 ＋任意拡張・主要経路を実機検証済み）／最終更新 2026-12-31
+> **対象**: Windows・.NET 11・Microsoft Agent Framework（`Microsoft.Agents.AI` 1.29.0）
 > **役割分担**: 使い方・コマンド・設定キーの一覧などの**操作リファレンスは [`README.md`](../README.md)**。本書は**目的・設計思想・アーキテクチャ・要件**を扱う設計仕様書。
 
 ---
@@ -13,7 +13,7 @@
 - **完了**: 計画フェーズ **P0–P10 ＋任意拡張**をすべて実装し、主要経路を実機検証済み。ビルドは**警告 0 / エラー 0**。必須の残作業はない。
   - 実装済みの任意拡張: メトリクス・Aspire 受信（§9）/ 評価 `LocalEvaluator`（§6.2）/ 履歴圧縮（§6.2）/ LLM シェル（§5.3）/ **Wi-Fi・イベントログ コレクタ**（§5.1）/ スラッシュ `/watch`・`/copy`・`/save`。
 - **実機未検証の経路**（コードはビルド通過・縮退動作は確認済み。環境依存で未確認）:
-  - **Wi-Fi の接続中表示** … 検証機に WiFi アダプタが無いため。WiFi 搭載機で `info wifi` / `@wifi` で確認する。
+  - **Wi-Fi の接続中表示** … 検証機に WiFi アダプタが無いため。WiFi 搭載機で `info -c wifi` / `@wifi` で確認する。
   - **`/watch` のライブ更新** … 非対話（出力リダイレクト）環境のため。対話起動で `/watch cpu` で確認する（一過性 UI の方針は §8.2）。
 - **次の作業候補（任意・必須ではない）**: 内容面の評価（数値妥当性・診断的確さの決定的照合）。方針は [§6.2](#62-任意機能の判断)。なお **LLM-as-judge / マルチエージェント / 構造化出力は不採用**（§6.2）。
 
@@ -61,7 +61,7 @@
 
 | 区分 | 内容 |
 | --- | --- |
-| プラットフォーム | **Windows のみ**（`net10.0-windows10.0.26100.0`） |
+| プラットフォーム | **Windows のみ**（`net11.0-windows10.0.26100.0`） |
 | CLI 基盤 | **Smart.CommandLine.Hosting** による Hosting / DI / Configuration / コマンド |
 | 情報取得 | CPU / GPU / メモリ / マザーボード(I/O) / ストレージ / ネットワーク / Wi-Fi / バッテリーのセンサー値、ディスク SMART、OS・プロセス・ドライブ、イベントログ等。**`ICollector` 実装の追加で収集源を拡張可能** |
 | 診断 | **外部ファイル化したルール**による閾値判定・異常検知 + ルール／ポリシーの RAG 検索 + LLM による総合診断 |
@@ -84,18 +84,18 @@
 
 | 区分 | 採用 | 版 | 備考 |
 | --- | --- | --- | --- |
-| ランタイム | .NET | **10**（`net10.0-windows10.0.26100.0`） | `LangVersion=preview` / `Nullable=enable` / `ImplicitUsings=enable`（`Directory.Build.props` 準拠） |
-| CLI 基盤 | **Usa.Smart.CommandLine.Hosting** | 2.8.x | `CommandHost` / DI / Configuration / フィルタ。内部は System.CommandLine |
-| エージェント基盤 | Microsoft Agent Framework | **1.10.0** | `Microsoft.Agents.AI` / `.Abstractions` / `.OpenAI` |
+| ランタイム | .NET | **11**（`net11.0-windows10.0.26100.0`） | `LangVersion=preview` / `Nullable=enable` / `ImplicitUsings=enable`（`Directory.Build.props` 準拠） |
+| CLI 基盤 | **Usa.Smart.CommandLine.Hosting** | 3.2.x | `CommandHost` / DI / Configuration / フィルタ。内部は System.CommandLine |
+| エージェント基盤 | Microsoft Agent Framework | **1.29.0** | `Microsoft.Agents.AI` / `.Abstractions` / `.OpenAI` |
 | LLM 接続（抽象） | `IChatClient` 抽象 + プロバイダー実装 | — | 既定 **Foundry / Azure OpenAI**（`Azure.AI.OpenAI` 2.1.0）。Ollama / Foundry Local も対応（[§6.3](#63-llm-プロバイダーの抽象化)） |
 | TUI 出力 | Spectre.Console | 0.57.x | リッチ装飾・`Progress` / `Status` / `BarChart` 等 |
 | 入力・補完 | **PrettyPrompt** | 最新 | `/` のポップアップ補完・複数行入力。`Builtin` 補完へフォールバック可 |
 | HW センサー | LibreHardwareMonitorLib | 0.9.6 | CPU/GPU/メモリ/マザーボード/ストレージ/ネットワーク/バッテリー |
-| ディスク SMART | HardwareInfo.Disk | 1.12.0 | NVMe / Generic(ATA) SMART |
-| Wi-Fi | ManagedNativeWifi | 3.0.2 | Native WiFi API ラッパ（接続/信号/バンド/チャネル） |
-| イベントログ | System.Diagnostics.EventLog | 10.0.9 | System / Application の直近のエラー・警告 |
-| 可観測性 | OpenTelemetry SDK + OTLP Exporter | 1.16.x | `TracerProvider` / `MeterProvider` / OTLP（gRPC・HTTP） |
-| ロギング | Microsoft.Extensions.Logging | 10.x | `LoggerMessage` ソース生成で計測 |
+| ディスク SMART | HardwareInfo.Disk | 2.1.0 | NVMe / Generic(ATA) SMART |
+| Wi-Fi | ManagedNativeWifi | 3.2.0 | Native WiFi API ラッパ（接続/信号/バンド/チャネル） |
+| イベントログ | System.Diagnostics.EventLog | 11.0.1 | System / Application の直近のエラー・警告 |
+| 可観測性 | OpenTelemetry SDK + OTLP Exporter | 1.22.x | `TracerProvider` / `MeterProvider` / OTLP（gRPC・HTTP） |
+| ロギング | Microsoft.Extensions.Logging | 11.x | `LoggerMessage` ソース生成で計測 |
 | 解析 | StyleCop / NetAnalyzers / JapaneseComment | — | `AnalysisMode=All` / `WarningsAsErrors=nullable` / **警告ゼロ必須** |
 
 > 参考実装: 情報取得=`Service-PrometheusExporter`、エージェント配線=`WorkAgent`（Feature01〜14 / AgentSampleCore）、TUI=`TuiSpectreConsoleAgentSample`、CLI 基盤=`Smart-Net-CommandLine`、単発コマンド雛形=`tool-bt-tool/BleScan`。
@@ -106,7 +106,7 @@
 
 ### 4.1 レイヤ構成と依存方向
 
-3 つのコアプロジェクトと 2 つの周辺プロジェクトで構成し、依存は**下方向のみ**（上位 UI が下位に依存し、下位は上位を知らない）。
+3 つのコアプロジェクトと 3 つの周辺プロジェクトで構成し、依存は**下方向のみ**（上位 UI が下位に依存し、下位は上位を知らない）。
 
 ```
 PcAgent.Tui (exe)  ──►  PcAgent.Agent (lib)  ──►  PcAgent.Diagnostics (lib)
@@ -115,6 +115,7 @@ PcAgent.Tui (exe)  ──►  PcAgent.Agent (lib)  ──►  PcAgent.Diagnostic
 
 PcAgent.Evaluation (exe) ──► PcAgent.Agent      品質評価（LocalEvaluator・CI/開発用）
 AppHost (Aspire, exe)     （本体に依存しない）   OTLP 受信ダッシュボード（任意）
+PcAgent.Tests (exe)      ──► PcAgent.Tui        単体テスト（xUnit・デバイス不要）
 ```
 
 - **UI 境界 = `AgentEvent`**: エージェント実行の結果は UI 非依存の `AgentEvent` 列として `PcAgent.Agent` から提供される。`PcAgent.Diagnostics` / `PcAgent.Agent` は Spectre.Console やコンソールに一切依存しない（UI は差し替え可能）。
@@ -128,7 +129,7 @@ PcAgent.Diagnostics   (classlib)  … 情報取得 + ルール判定（決定的
   Hardware/      LibreHardwareMonitor ラッパ（HardwareMonitorSource / UpdateVisitor / Readings / NativeMethods）
   Collectors/    ICollector と実装（HardwareCollectors / SmartCollector / SystemCollector / WifiCollector / EventLogCollector）… 拡張ポイント
   Rules/         外部 JSON のルール/閾値をロードし評価（RuleLoader / RuleEngine / RuleDefinition）
-  Actions/       承認対象の修復ロジック（MaintenanceService: 一時ファイル・bin/obj の列挙/削除）
+  Actions/       承認対象の修復ロジック（MaintenanceService: 一時ファイル・bin/obj の列挙/削除 ／ ShellExecutor: シェル実行）
   Models/        スナップショット・診断レポートの型（CollectorModels / DiagnosisModels）
   Platform/      AdminChecker（管理者権限判定）
   SnapshotBuilder ／ DiagnosticsMetrics ／ DiagnosticsTelemetry ／ AddDiagnostics(DI)
@@ -146,11 +147,12 @@ PcAgent.Tui           (exe)       … CLI / REPL / 描画（Smart.CommandLine �
   Program.cs           CommandHost 構築・DI 登録・テレメトリ初期化/フラッシュ
   Commands/            RootCommandHandler（引数なし→REPL / --ask→単発）／ InfoCommand ／ DiagnoseCommand
   Filters/             ICommandFilter（ExecutionTimeFilter / CancellationFilter）
-  Repl/                ReplSession・InputDispatcher（/ @ ! 振り分け）・入力（PrettyPrompt）・スラッシュコマンド群・カスタムコマンド・ShellRunner・ConsoleApprovalHandler
+  Repl/                ReplSession・InputDispatcher（/ @ ! 振り分け）・入力（PrettyPrompt）・スラッシュコマンド群・カスタムコマンド・ShellRunner・ConsoleApprovalHandler・InterruptWatcher（生成の中断）
   Rendering/           AgentEvent→Spectre 描画（ConversationRenderer）・info/diagnose 描画・バナー・終了サマリ・区切り線・JSON 出力
 
 AppHost               (Aspire exe) … 単体 OTLP 受信ダッシュボード（本体非依存・任意）
 PcAgent.Evaluation    (exe)        … LocalEvaluator による品質評価（CI/開発用）
+PcAgent.Tests         (exe)        … 単体テスト（xUnit・デバイス不要）
 ```
 
 > 実装は**下層（Diagnostics）→ 上層（Tui）**へ段階的に構築した（P0–P10）。共有モデル（`AgentEvent` 等）は UI 非依存にするため `PcAgent.Agent` 側に置く。
@@ -160,7 +162,7 @@ PcAgent.Evaluation    (exe)        … LocalEvaluator による品質評価（CI
 | 形態 | 例 | 用途 |
 | --- | --- | --- |
 | 対話 REPL | `pcagent`（引数なし） | 単発質問の連続 + `/コマンド` + `@`注入 + `!`シェル。**主用途** |
-| 非対話 単発 | `pcagent info cpu` / `pcagent diagnose` / `pcagent --ask "CPU温度は？"` | スクリプト/パイプ用途。同じ収集・ルールを再利用 |
+| 非対話 単発 | `pcagent info -c cpu` / `pcagent diagnose` / `pcagent --ask "CPU温度は？"` | スクリプト/パイプ用途。同じ収集・ルールを再利用 |
 
 `RootCommandHandler` が「引数なし起動 → REPL」「`--ask` 等の単発指定 → 一回答して終了」を切り替える。REPL（対話ループ）はフレームワーク非提供のため自前実装する。
 
@@ -230,7 +232,7 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 
 ディスク SMART は `DiskInfo.GetInformation()`、`SmartType.Nvme`→`ISmartNvme`（`PercentageUsed`, `PowerOnHours`, `Temperature`, `AvailableSpare`(+閾値), `CriticalWarning`, `MediaErrors`, `UnsafeShutdowns` 等）、`SmartType.Generic`→`ISmartGeneric`（`GetSupportedIds()` / `GetAttribute(id).RawValue`）。
 
-> 値が取れない／無効な場合は **`double.NaN`** を欠損マーカーとして扱う。
+> 値が取れない／無効な場合は **`null`**（表示は `N/A`）を欠損マーカーとして扱う。
 
 ### 5.2 診断（ルール + RAG + LLM の 3 段）
 
@@ -238,13 +240,15 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 
    | 観点 | 条件（初期しきい値・調整可） | 重大度 |
    | --- | --- | --- |
-   | CPU/GPU 温度 | > 85℃ 継続 / > 95℃ | Warning / Critical |
-   | SSD 寿命 | 残り（= 100 − PercentageUsed）< 10% / < 3% | Warning / Critical |
-   | SMART 予備領域 | `AvailableSpare` ≤ `AvailableSpareThreshold` | Critical |
-   | SMART 重大警告 | `CriticalWarning` ≠ 0 | Critical |
+   | CPU/GPU 温度 | ≥ 85℃ / ≥ 95℃ | Warning / Critical |
+   | メモリ | 物理メモリの使用率 ≥ 90% | Warning |
+   | SSD 寿命 | `PercentageUsed` ≥ 90% / ≥ 97% | Warning / Critical |
+   | SMART 重大警告 | `CriticalWarning` ≠ 0（予備領域の不足を含む） | Critical |
    | SMART メディアエラー | `MediaErrors` > 0 | Warning |
-   | ディスク空き | 空き容量 < 10% / < 5% | Warning / Critical |
-   | バッテリー劣化 | 劣化率 > 20% / > 40% | Info / Warning |
+   | ディスク空き | 固定ドライブの使用率 ≥ 90% / ≥ 95% | Warning / Critical |
+   | バッテリー劣化 | 劣化率 ≥ 40% | Warning |
+
+   値を 1 つも取得できない項目は「評価できない項目」として、ルールの読み込みや収集の失敗はエラーとして、指摘とは別に表示する（「問題なし」とは表示しない）。該当する機器がない項目は対象にしない。
 
 2. **RAG（`TextSearchProvider`）** — しきい値の根拠・推奨対処・ポリシー等を**ナレッジ**として検索し、出典（`SourceName`）付きで文脈注入する。幻覚抑制のため「根拠が無いことは推測しない」指示を併用する。
 
@@ -256,16 +260,18 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
        DateTimeOffset Timestamp,
        Severity Overall,
        IReadOnlyList<Finding> Findings,        // 部位・指標・実測値・しきい値・重大度・出典ルールID
-       IReadOnlyList<RecommendedAction> Actions);
+       IReadOnlyList<string> Actions,
+       IReadOnlyList<string> Unknown,          // 値がなく評価できない項目
+       IReadOnlyList<string> Errors);          // ルールの読み込み・収集のエラー
    ```
 
 ### 5.3 アクション（HITL 承認）
 
 - **推奨アクションの提示**（常に安全）を基本とする。
-- **修復アクションは `ApprovalRequiredAIFunction` でラップ**し、`ToolApprovalRequestContent` を検出 → TUI で承認 → `request.CreateResponse(approved, reason)` を `ChatRole.User` として同一セッションで再実行する。承認 UI は「**今回のみ承認 / 常に承認 / 中止**」を提示する。
+- **修復アクションは `ApprovalRequiredAIFunction` でラップ**し、`ToolApprovalRequestContent` を検出 → TUI で承認 → `request.CreateResponse(approved, reason)` を `ChatRole.User` として同一セッションで再実行する。承認は毎回 `y/N` で確認し、省く設定はない。`Actions:Enabled=false` なら削除のツールを登録しない。
 - 修復アクション:
-  - **一時ファイル／不要キャッシュの列挙 →（承認時）削除**（`%TEMP%` 等。安全側＝列挙してから削除）。
-  - **VS プロジェクトの `bin` / `obj` 削除**（**探索ルートは既定値を持たず毎回明示指定**。`.csproj` 近傍のみ対象、除外パターン設定可）。
+  - **一時ファイル／不要キャッシュの列挙 →（承認時）削除**（`%TEMP%`。安全側＝列挙してから削除。24 時間以内に作成・更新されたものは対象外）。承認の前に件数・合計・先頭の 5 件を表示する。
+  - **VS プロジェクトの `bin` / `obj` 削除**（**探索ルートは既定値を持たず毎回明示指定**。`.csproj` 近傍のみ対象、ジャンクション・シンボリックリンクの先には入らない）。承認の前に件数・合計・先頭の 5 件を表示する。
   - **LLM シェル実行**（`ShellTools`）— `Actions:AllowShell=true` のときのみ登録。`Shell:AllowedCommands` の**許可リスト（先頭語一致）**かつ**承認後**にのみ実行し、パイプ/リダイレクト等の演算子（`& | > ^` 等）は拒否する。
 - **対象外**: ドライバ/サービス/レジストリ/電源プラン恒久変更等の高リスク操作。
 
@@ -274,7 +280,7 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 - 診断を介さず、**生の情報をそのまま整形表示**する用途を一級でサポートする。
   - 対話: 「CPU 温度は？」「空きディスクは？」→ ツールで取得しストリーミング回答。
   - スラッシュ / `@`: `/info cpu`、`@disk` 等で**罫線なしの整形表示**。
-  - 単発コマンド: `pcagent info <category>`（スクリプト/パイプ用途、JSON 構造化出力可）。
+  - 単発コマンド: `pcagent info -c <category>`（スクリプト/パイプ用途、JSON 構造化出力可）。
 
 ---
 
@@ -307,7 +313,7 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 
 > 実験的 API（`MAAI001`）の採用箇所のみ局所 `#pragma` で抑制する（**警告抑制は事前確認**: AGENTS.md）。
 
-**評価の深掘り方針**: 現在の評価（`PcAgent.Evaluation` / `LocalEvaluator`）は**振る舞い検査**（接地＝ツールで実値取得 / 正しいツール選択 / 応答内容の部分一致 / 非空）に留め、回帰防止を目的とする。**「数値が妥当か」「診断が的確か」という内容面の評価が必要になった場合は、LLM ではなく決定的な照合で実施する**:
+**評価の深掘り方針**: 現在の評価（`PcAgent.Evaluation` / `LocalEvaluator`）は製品と同じ登録（`AddPcAgent`）・設定のエージェントに対する**振る舞い検査**（接地＝ツールで実値取得 / 正しいツール選択 / 応答内容の部分一致 / 非空 / 承認の拒否＝拒否されたら実行しない）に留め、回帰防止を目的とする。**「数値が妥当か」「診断が的確か」という内容面の評価が必要になった場合は、LLM ではなく決定的な照合で実施する**:
 
 - **数値の妥当性** … 応答中の値を、ツールが返したスナップショット（実測値）や妥当レンジと自前ロジックで照合する。
 - **診断の的確さ** … **決定的なルールエンジンの `Findings` を正解**とし、LLM の指摘・要約がそれと整合するかを照合する（診断は決定的に算出済み＝正解が既知のため、判定に LLM を要しない）。
@@ -319,7 +325,7 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 - エージェントは**設定で選択した `IChatClient`** から `.AsAIAgent(...)` で生成する（接続生成を `ChatClientFactory` に集約）。
 - 既定: **Foundry / Azure OpenAI**（`AzureOpenAIClient(Uri, ApiKeyCredential).GetChatClient(deployment)`）。
 - **Ollama / Foundry Local**: OpenAI 互換エンドポイント経由で同じ `IChatClient` 抽象に載せる。
-- 設定キーは [§12](#12-設定モデル) の `Llm:*`。Foundry 互換の `Foundry__*` も受け付ける。
+- 設定キーは [§12](#12-設定モデル) の `Llm:*`。
 
 ---
 
@@ -360,7 +366,7 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 | --- | --- | --- | --- |
 | `/` | スラッシュコマンド | `/diagnose` `/info cpu` `/help` | コマンド一覧をポップアップ・ファジー絞り込み・説明インライン表示 |
 | `@` | 情報注入 | `@cpu` `@disk` `@smart` | 登録コレクタ名を補完。スナップショットをプロンプトに構造化注入 |
-| `!` | シェル実行 | `!systeminfo` | ユーザー起動は直接実行し出力取込（`Actions:AllowShell` に従う）。LLM 起動のシェルは承認必須 |
+| `!` | シェル実行 | `!systeminfo` | ユーザー起動は直接実行し出力取込（`Actions:AllowShell` に従う）。LLM 起動のシェルとカスタムコマンドの `` !`cmd` `` は承認必須 |
 | それ以外 | 自然言語質問 | `CPU温度は？` | エージェントへ（ストリーミング回答） |
 
 > スラッシュコマンドの一覧と機能は [`README.md`](../README.md) を参照。ユーザー定義の `/コマンド` を Markdown で追加できる（[§11.3](#113-カスタムコマンドmarkdown)）。
@@ -383,7 +389,8 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 
 ### 8.4 割り込み・複数行・リダイレクト
 
-- **`Esc`=生成中断（セッション維持）**、**`Ctrl+C` 2 回=終了**、`Ctrl+D`=EOF 終了。`↑↓` / `Ctrl+R` で履歴、複数行は `Ctrl+J`。生成中断は `RunStreamingAsync` の `CancellationToken` で実現する。
+- **`Esc` と 1 回目の `Ctrl+C`=生成中断（セッション維持）**、**中断の後・入力待ち・承認待ちの `Ctrl+C`=終了**、`Ctrl+D`=EOF 終了。`↑↓` / `Ctrl+R` で履歴、複数行は `Ctrl+J`。
+- 生成中断は `RunStreamingAsync` の `CancellationToken` で実現する（`InterruptWatcher`）。中断・失敗した回は履歴に残さない。
 - 入力リダイレクト時は補完/プロンプトを避け `Console.ReadLine`、出力リダイレクト時は一過性 UI を抑止する。
 
 ---
@@ -393,7 +400,7 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 - **2 層の処理時間ログ**: **CLI レベル**＝Smart.CommandLine の `ICommandFilter`（コマンド全体の時間・例外）、**エージェントレベル**＝Agent Framework ミドルウェア（実行全体 5 引数 / 各ツール 4 引数）。
 - 計装は `AsBuilder().UseOpenTelemetry(sourceName, ...)`。トレース源は `PcAgent.Diagnostics`（`diagnostics.snapshot`）と `PcAgent.Agent`（エージェント/ツール）。
 - **メトリクス**（`DiagnosticsMetrics`）: `pcagent.diagnoses.count` / `pcagent.findings.count`（重大度別）/ `pcagent.collections.count`（Counter）/ `pcagent.snapshot.duration`（Histogram）。
-- **OTLP エクスポート**: `TracerProvider` + `MeterProvider` を構築し、`AddOtlpExporter`（gRPC=4317 / HTTP=4318）で送信する。**既定オフ**（`Telemetry:Otlp:Enabled=false`）、設定で有効化。標準の `OTEL_EXPORTER_OTLP_ENDPOINT` があればそれを優先（Aspire 連携）。
+- **OTLP エクスポート**: `TracerProvider` + `MeterProvider` を構築し、`AddOtlpExporter`（gRPC=4317 / HTTP=4318）で送信する。**既定オフ**（`Telemetry:Otlp:Enabled=false`）、設定で有効化。標準の `OTEL_EXPORTER_OTLP_ENDPOINT` があれば、`Enabled=false` でもその宛先へ送信する（Aspire 連携）。
 - 短命 CLI のため、テレメトリは**起動時に先行初期化**し、終了時に**明示フラッシュ**する（バッチ送信が出る前にプロセスが終わらないように）。
 - **OTel 構成は `PcAgent.Agent` 内に実装**する（`ServiceDefaults` は作らない）。受信確認用の **Aspire `AppHost` は本体に依存しない独立プロジェクト**（任意）。
 - `EnableSensitiveData` は**既定オフ**（個人 PC 情報・プロンプト/応答の混入注意）。
@@ -410,8 +417,8 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 | 実験的 API | `MAAI001` 使用箇所のみ局所 `#pragma` 抑制。 |
 | 権限 | センサー/SMART 取得は**管理者権限が必要**。非管理者時は明示メッセージで縮退（取得可能な範囲のみ）。`/doctor` で権限を確認。 |
 | スレッド安全性 | センサー更新と読取の競合に注意（`Lock` + 節流）。 |
-| 性能 | 収集は節流（既定 1 秒程度）。SMART は別間隔（既定 10 秒）。 |
-| 機密情報 | API キーは user-secrets / 環境変数（`Llm__*` / `Foundry__*`）。コミット禁止。トレースへの PII 混入注意。 |
+| 性能 | 収集は節流（既定 1 秒程度）。 |
+| 機密情報 | API キーは user-secrets / 環境変数（`Llm__*`）。コミット禁止。トレースへの PII 混入注意。 |
 | 配布 | 単一ファイル発行（SelfContained / SingleFile）。**Trimming は行わない**（`PublishTrimmed=false`。LibreHardwareMonitor 等の互換性のため）。 |
 
 ---
@@ -427,9 +434,10 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 {
   "cpu": { "tempWarn": 85, "tempCrit": 95 },
   "gpu": { "tempWarn": 85, "tempCrit": 95 },
-  "ssd": { "lifeRemainWarn": 10, "lifeRemainCrit": 3 },
-  "disk": { "freePercentWarn": 10, "freePercentCrit": 5 },
-  "battery": { "degradationInfo": 20, "degradationWarn": 40 }
+  "memory": { "loadWarn": 90 },
+  "disk": { "usedWarn": 90, "usedCrit": 95 },
+  "ssd": { "usedWarn": 90, "usedCrit": 97 },
+  "battery": { "degradationWarn": 40 }
 }
 ```
 
@@ -441,26 +449,27 @@ LibreHardwareMonitorLib を `Computer { IsCpuEnabled, IsGpuEnabled, IsMemoryEnab
 // rules/rules.json
 [
   {
-    "id": "ssd-life-low",
-    "metric": "storage.lifeRemainingPercent",
-    "op": "<",
-    "value": { "ref": "ssd.lifeRemainWarn" },   // 閾値ファイル参照
+    "id": "ssd-wear-warn",
+    "metric": "smart.percentageUsed",
+    "op": ">=",                   // < <= > >= == !=
+    "valueRef": "ssd.usedWarn",   // 閾値ファイル参照
     "severity": "Warning",
-    "message": "SSD の寿命残量が少なくなっています（{value}%）。",
-    "action": "backup-and-plan-replacement"
+    "message": "SSD の消耗が進んでいます",
+    "action": "交換時期の計画を検討してください"
   },
   {
-    "id": "smart-critical-warning",
+    "id": "smart-critical",
     "metric": "smart.criticalWarning",
     "op": "!=", "value": 0,
     "severity": "Critical",
-    "message": "SMART 重大警告が立っています。早急なバックアップを推奨します。",
-    "action": "backup-now"
+    "message": "SMART 重大警告が発生しています",
+    "action": "速やかにバックアップを取得してください"
   }
 ]
 ```
 
-- エンジンはスナップショットの**メトリクスパス**（`storage.lifeRemainingPercent` 等）を解決し、演算子で評価する。実行ごとに再読込する。
+- エンジンはスナップショットの**メトリクスパス**（`smart.percentageUsed` 等）を解決し、演算子で評価する。実行ごとに再読込する。
+- 読み込めないファイル・使えない `op`・見つからない閾値参照は、そのルールを飛ばして診断結果にエラーとして表示する。
 
 ### 11.3 カスタムコマンド（Markdown）
 
@@ -479,6 +488,7 @@ argument-hint: [interface]
 ```
 
 - `@<collector>` で情報注入、`` !`cmd` `` でシェル出力注入（`Actions:AllowShell` に従う）、`$ARGUMENTS` / `$1` で引数展開。
+- 本文を 1 回だけ走査し、引数・収集した値・`` !`cmd` `` の中は走査しない。`` !`cmd` `` は承認を得てから実行する。
 
 ---
 
@@ -486,7 +496,7 @@ argument-hint: [interface]
 
 - 解決順は **`appsettings.json` → user-secrets → 環境変数（区切り `__`）**（Smart.CommandLine の `UseDefaults` が読込）。
 - **外部化の意図**: 診断ルール/閾値（[§11](#11-外部ファイル仕様ルール閾値カスタムコマンド)）とカスタムコマンドは設定パスから読み、再コンパイルなしに変更できる。
-- **秘匿情報**: API キーは user-secrets / 環境変数（`Llm__*` / `Foundry__*`）。コミットしない。
+- **秘匿情報**: API キーは user-secrets / 環境変数（`Llm__*`）。コミットしない。
 - **OTLP は既定オフ**。テレメトリで PII を送らないよう `EnableSensitiveData` も既定オフ。
 - **全設定キー・既定値の一覧は [`README.md`](../README.md) の設定表**を参照（重複を避けるため本書では割愛）。
 
@@ -502,8 +512,8 @@ argument-hint: [interface]
 | `/` ポップアップ補完 + ファジー + 説明/引数ヒント | Claude Code, Gemini CLI |
 | 診断特化コマンド（`/doctor` `/diagnose` `/health` `/report`） | Claude `/doctor`, Codex `/debug-config`, Goose diagnostics |
 | リソース可視化（使用率バー/ゲージ/色） | Amazon Q `/usage`, Claude `/context`, Goose ドットゲージ |
-| `Esc`=中断 / `Ctrl+C` 2 回=終了 / `Ctrl+J` 複数行 / ストリーミング | 全 CLI 共通 |
-| 読取専用 ⇄ 修復のモード分離 + 承認プロンプト（今回のみ/常に/中止） | Claude, Gemini, Codex |
+| `Esc`・1 回目の `Ctrl+C`=中断 / 2 回目=終了 / `Ctrl+J` 複数行 / ストリーミング | 全 CLI 共通 |
+| 読取専用 ⇄ 修復のモード分離 + 承認プロンプト（毎回 `y/N`） | Claude, Gemini, Codex |
 | `@` 情報プロバイダー（`@cpu` `@disk` `@smart` …） | Cline `@problems` 他 |
 | Markdown カスタムコマンド（2 層・frontmatter・`$ARGUMENTS`・`` !`cmd` ``・`@path`） | Claude, Gemini, OpenCode 他 |
 | 終了時サマリ（発見問題数・確認項目・所要時間） | Gemini CLI, Qwen |

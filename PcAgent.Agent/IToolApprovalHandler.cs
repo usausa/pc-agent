@@ -4,5 +4,5 @@ namespace PcAgent.Agent;
 public interface IToolApprovalHandler
 {
     // 承認する場合 true。
-    ValueTask<bool> ApproveAsync(string toolName, string arguments, CancellationToken cancellationToken);
+    ValueTask<bool> ApproveAsync(string toolName, string arguments, IReadOnlyList<string> details, CancellationToken cancellationToken);
 }

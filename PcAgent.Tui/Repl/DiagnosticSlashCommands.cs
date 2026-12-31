@@ -78,7 +78,6 @@ public sealed class ConfigCommand(IOptions<UiOptions> ui, IOptions<LlmOptions> l
             $"[white]Llm:Model[/]           : [aqua]{Markup.Escape(model)}[/]",
             $"[white]Llm:Endpoint[/]        : [aqua]{Markup.Escape(endpoint)}[/]",
             $"[white]Llm:ApiKey[/]          : [aqua]{apiKey}[/]",
-            $"[white]Ui:DecorationLevel[/]  : [aqua]{u.DecorationLevel}[/]",
             $"[white]Ui:CompletionEngine[/] : [aqua]{u.CompletionEngine}[/]",
         ];
 

@@ -11,7 +11,7 @@ public sealed class InputDispatcher(
     IAgentConversation conversation,
     IEnumerable<ICollector> collectors,
     ShellRunner shell,
-    LastResponseStore lastResponse)
+    AgentResponder responder)
 {
     public async Task DispatchAsync(string line, SlashCommandContext context, CancellationToken cancellationToken)
     {
@@ -72,7 +72,7 @@ public sealed class InputDispatcher(
         }
 
         var message = question + "\n\n[参考情報: " + collector.DisplayName + "]\n" + CollectorText.ToText(result);
-        lastResponse.Text = await ConversationRenderer.StreamAsync(conversation, message, cancellationToken);
+        await responder.RespondAsync(message, cancellationToken);
     }
 
     private async ValueTask DispatchAgentAsync(string line, CancellationToken cancellationToken)
@@ -83,7 +83,7 @@ public sealed class InputDispatcher(
             return;
         }
 
-        lastResponse.Text = await ConversationRenderer.StreamAsync(conversation, line, cancellationToken);
+        await responder.RespondAsync(line, cancellationToken);
     }
 
     private static (string Name, string Remainder) SplitHead(string text)

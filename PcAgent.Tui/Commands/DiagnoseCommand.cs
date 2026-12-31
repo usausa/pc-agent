@@ -27,5 +27,7 @@ public sealed class DiagnoseCommand(SnapshotBuilder builder, RuleEngine engine) 
         {
             DiagnosisRenderer.Render(report);
         }
+
+        context.ExitCode = DiagnosisExecutor.ToExitCode(report);
     }
 }

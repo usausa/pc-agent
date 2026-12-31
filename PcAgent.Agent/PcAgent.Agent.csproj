@@ -17,4 +17,8 @@
     <ProjectReference Include="..\PcAgent.Diagnostics\PcAgent.Diagnostics.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="PcAgent.Tests" />
+  </ItemGroup>
+
 </Project>

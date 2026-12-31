@@ -16,6 +16,7 @@ public sealed partial class CustomCommandLoader(
     IEnumerable<ICollector> collectors,
     ShellRunner shell,
     IAgentConversation conversation,
+    AgentResponder responder,
     ILogger<CustomCommandLoader> logger)
 {
     private static readonly string[] DefaultPaths = ["~/.pcagent/commands", ".pcagent/commands"];
@@ -79,7 +80,7 @@ public sealed partial class CustomCommandLoader(
             name = Path.GetFileNameWithoutExtension(path);
         }
 
-        return new CustomCommand(name, parsed.Value.Description, parsed.Value.ArgumentHint, parsed.Value.Body, collectorList, shell, conversation);
+        return new CustomCommand(name, path, parsed.Value.Description, parsed.Value.ArgumentHint, parsed.Value.Body, collectorList, shell, conversation, responder);
     }
 
     private static string ResolvePath(string raw)

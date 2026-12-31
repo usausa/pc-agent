@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
+using Microsoft.Extensions.Options;
 
 using PcAgent.Agent;
 using PcAgent.Diagnostics;
@@ -47,7 +48,17 @@ builder.ConfigureCommands(static commands =>
     commands.AddCommand<DiagnoseCommand>();
 });
 
-var host = builder.Build();
+await using var host = builder.Build();
+
+try
+{
+    await host.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync();
+}
+catch (Exception ex) when (ex is OptionsValidationException or AggregateException)
+{
+    await Console.Error.WriteLineAsync(ex.Message);
+    return 1;
+}
 
 // OTLP を全コマンド(diagnose 等)で有効化するため、テレメトリ初期化を起動時に確実に行う。
 var telemetry = host.Services.GetRequiredService<AgentTelemetry>();

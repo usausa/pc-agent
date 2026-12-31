@@ -12,8 +12,14 @@ public static class AgentServiceCollectionExtensions
     // エージェントに関するオプションとサービスを登録する。
     public static IServiceCollection AddPcAgent(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<LlmOptions>(configuration.GetSection(LlmOptions.SectionName));
-        services.Configure<TelemetryOptions>(configuration.GetSection(TelemetryOptions.SectionName));
+        services.AddOptions<LlmOptions>()
+            .Bind(configuration.GetSection(LlmOptions.SectionName))
+            .Validate(static x => String.IsNullOrWhiteSpace(x.Endpoint) || IsHttpUri(x.Endpoint), "Llm:Endpoint must be an absolute http or https URI.")
+            .ValidateOnStart();
+        services.AddOptions<TelemetryOptions>()
+            .Bind(configuration.GetSection(TelemetryOptions.SectionName))
+            .Validate(static x => !x.Otlp.Enabled || IsHttpUri(x.Otlp.Endpoint), "Telemetry:Otlp:Endpoint must be an absolute http or https URI.")
+            .ValidateOnStart();
         services.Configure<RagOptions>(configuration.GetSection(RagOptions.SectionName));
         services.Configure<CompactionOptions>(configuration.GetSection(CompactionOptions.SectionName));
 
@@ -24,4 +30,7 @@ public static class AgentServiceCollectionExtensions
 
         return services;
     }
+
+    private static bool IsHttpUri(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && ((uri.Scheme == Uri.UriSchemeHttp) || (uri.Scheme == Uri.UriSchemeHttps));
 }

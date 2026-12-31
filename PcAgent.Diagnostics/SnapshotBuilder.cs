@@ -14,16 +14,31 @@ public sealed class SnapshotBuilder(IEnumerable<ICollector> collectors)
         var stopwatch = Stopwatch.StartNew();
 
         var metrics = new List<SnapshotMetric>();
+        var absent = new List<string>();
+        var errors = new List<string>();
         foreach (var collector in collectors)
         {
-            var result = await collector.CollectAsync(cancellationToken).ConfigureAwait(false);
-            DiagnosticsMetrics.Collections.Add(1);
-            Extract(collector.Name, result, metrics);
+            try
+            {
+                var result = await collector.CollectAsync(cancellationToken).ConfigureAwait(false);
+                DiagnosticsMetrics.Collections.Add(1);
+                Extract(collector.Name, result, metrics);
+                if ((result.Groups.Count == 0) && String.IsNullOrEmpty(result.Note))
+                {
+                    absent.Add(collector.Name);
+                }
+            }
+#pragma warning disable CA1031
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+            {
+                errors.Add($"{collector.Name}: {ex.Message}");
+            }
         }
 
         activity?.SetTag("metric.count", metrics.Count);
         DiagnosticsMetrics.SnapshotDuration.Record(stopwatch.Elapsed.TotalMilliseconds);
-        return new DiagnosticsSnapshot(metrics, DateTimeOffset.Now);
+        return new DiagnosticsSnapshot(metrics, absent, errors, DateTimeOffset.Now);
     }
 
     private static void Extract(string collector, CollectorResult result, List<SnapshotMetric> metrics)
@@ -31,13 +46,13 @@ public sealed class SnapshotBuilder(IEnumerable<ICollector> collectors)
         switch (collector)
         {
             case "cpu":
-                AddMaxByUnit(metrics, result, "cpu.temperature", "°C");
+                AddMax(metrics, result, "cpu.temperature", static (_, value) => IsCpuTemperature(value));
                 break;
             case "gpu":
-                AddMaxByUnit(metrics, result, "gpu.temperature", "°C");
+                AddMax(metrics, result, "gpu.temperature", static (_, value) => IsTemperature(value) && (value.Name == "GPU Core"));
                 break;
             case "memory":
-                AddMaxByUnit(metrics, result, "memory.loadPercent", "%");
+                AddMax(metrics, result, "memory.loadPercent", static (group, value) => (group.Name == "Total Memory") && (value.Name == "Memory") && (value.Unit == "%"));
                 break;
             case "disk":
                 AddPerGroup(metrics, result, "disk.temperature", "Temperature");
@@ -54,7 +69,7 @@ public sealed class SnapshotBuilder(IEnumerable<ICollector> collectors)
             case "system":
                 foreach (var group in result.Groups)
                 {
-                    if (group.Name.StartsWith("Drive ", StringComparison.Ordinal))
+                    if (group.Name.StartsWith("Drive ", StringComparison.Ordinal) && IsFixedDrive(group))
                     {
                         AddNamedFromGroup(metrics, group, "system.diskUsedPercent", "Used");
                     }
@@ -65,6 +80,16 @@ public sealed class SnapshotBuilder(IEnumerable<ICollector> collectors)
                 break;
         }
     }
+
+    private static bool IsCpuTemperature(MetricValue value) =>
+        IsTemperature(value) &&
+        (value.Name != "Core (Tctl)") &&
+        !value.Name.EndsWith("Distance to TjMax", StringComparison.Ordinal);
+
+    private static bool IsTemperature(MetricValue value) => (value.Unit == "°C") && (value.Value > 0.0);
+
+    private static bool IsFixedDrive(MetricGroup group) =>
+        group.Values.Any(static x => (x.Name == "Type") && (x.Text == nameof(DriveType.Fixed)));
 
     private static void AddPerGroup(List<SnapshotMetric> metrics, CollectorResult result, string path, string valueName)
     {
@@ -83,7 +108,7 @@ public sealed class SnapshotBuilder(IEnumerable<ICollector> collectors)
         }
     }
 
-    private static void AddMaxByUnit(List<SnapshotMetric> metrics, CollectorResult result, string path, string unit)
+    private static void AddMax(List<SnapshotMetric> metrics, CollectorResult result, string path, Func<MetricGroup, MetricValue, bool> predicate)
     {
         double? max = null;
         var source = result.DisplayName;
@@ -91,7 +116,7 @@ public sealed class SnapshotBuilder(IEnumerable<ICollector> collectors)
         {
             foreach (var value in group.Values)
             {
-                if (String.Equals(value.Unit, unit, StringComparison.Ordinal) && (value.Value is { } number) && ((max is null) || (number > max)))
+                if (predicate(group, value) && (value.Value is { } number) && ((max is null) || (number > max)))
                 {
                     max = number;
                     source = group.Name;
