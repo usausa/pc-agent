@@ -6,15 +6,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="PcAgent.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="HardwareInfo.Disk" Version="2.1.0" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="ManagedNativeWifi" Version="3.2.0" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
     <PackageReference Include="System.Diagnostics.EventLog" Version="11.0.1" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <InternalsVisibleTo Include="PcAgent.Tests" />
   </ItemGroup>
 
 </Project>
