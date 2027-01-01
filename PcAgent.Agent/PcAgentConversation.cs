@@ -94,6 +94,7 @@ public sealed partial class PcAgentConversation : IAgentConversation
             providers.Add(BuildRagProvider(store));
         }
 
+        ChatHistoryProvider? history = null;
         if (compaction.Enabled)
         {
             // 実験的 API(MAAI001)。生成箇所のみ局所抑制する(決定的間引き・追加 LLM 呼び出しなし)。
@@ -101,7 +102,7 @@ public sealed partial class PcAgentConversation : IAgentConversation
             var strategy = new SlidingWindowCompactionStrategy(
                 CompactionTriggers.MessagesExceed(compaction.MessagesThreshold),
                 compaction.KeepRecentTurns);
-            providers.Add(new CompactionProvider(strategy));
+            history = new InMemoryChatHistoryProvider(new InMemoryChatHistoryProviderOptions { ChatReducer = strategy.AsChatReducer() });
 #pragma warning restore MAAI001
         }
 
@@ -155,6 +156,7 @@ public sealed partial class PcAgentConversation : IAgentConversation
                 Tools = toolList,
             },
             AIContextProviders = providers,
+            ChatHistoryProvider = history,
         };
 
         var enableSensitiveData = telemetry.EnableSensitiveData;
